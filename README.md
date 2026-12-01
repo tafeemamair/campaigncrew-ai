@@ -1,40 +1,43 @@
 # CampaignCrew AI
 
-CampaignCrew is a multi-agent campaign creation prototype for the Diwali Festiverse Agent-to-Agent Hackathon. It targets the Marketing — Create & Copy track: a Visual agent and a Copy agent exchange structured work, and a human reviews the resulting campaign before export.
+CampaignCrew is a Visual + Copy agent workflow for the Diwali Festiverse Agent-to-Agent Hackathon. It turns a campaign brief into a creative direction, platform-specific copy and a content calendar, then requires human review before export.
 
-## Verified status
+## Public fixture demonstration
 
-- **BAND + Lyzr:** owner-accepted live workflow. The accepted run completed two Lyzr requests and eight BAND operations, correlated the forward concept and reverse feedback, and left the campaign pending human approval. Its private payloads and artifacts are not included in this repository.
-- **AdaL:** the owner separately verified a text-only ChatGPT subscription response in AdaL Desktop. That test was not a CampaignCrew call; CLI, SDK, and application integration remain unverified.
-- **Finch:** CampaignCrew runtime integration is unverified.
-- **Agent37:** CampaignCrew runtime integration is unverified.
-- The accepted private-development regression result is 82 passed, with no failures, errors, or skips. The sanitized candidate was separately tested after stripping private evidence and adding its public fixture demo: 82 passed, with no failures, errors, or skips. Its Next.js production build also passed. These candidate results do not replace or modify the accepted private-development record.
+The source repository is [github.com/tafeemamair/campaigncrew-ai](https://github.com/tafeemamair/campaigncrew-ai). The static, fixture-only demo is available at [campaigncrew-ai.pages.dev](https://campaigncrew-ai.pages.dev/). Its standalone source is in [`public-demo/`](public-demo/). It makes no backend, authentication or sponsor requests and does not represent the authenticated application deployment.
 
-Do not describe AdaL, Finch, or Agent37 as integrated in CampaignCrew. The accepted BAND/Lyzr run must not be replayed or altered.
+The static demo intentionally uses a deterministic sample campaign. It is safe to explore without credentials; copied content and visual/copy handoff are presented as fixture data.
 
-## Run the deterministic local demo
+## Authenticated application
 
-The demo uses fixtures and does not call sponsor services.
+The private application is a Next.js dashboard with a loopback FastAPI backend, Supabase Auth verification, owner-scoped campaign history, private artifact storage, approval history and approved-only ZIP export. The service-role key is used only by the server. Public browser configuration uses a publishable key.
 
-```powershell
-py -3.10 -m venv .venv-web
-& '.\.venv-web\Scripts\python.exe' -m pip install -r requirements-web.txt
-$env:CAMPAIGN_LIVE_ENABLED = '0'
-& '.\.venv-web\Scripts\python.exe' -B -m backend.demo
-```
+The Supabase migration under [`supabase/migrations/`](supabase/migrations/) defines the persistence schema, owner isolation, budget authorization and private Storage policies. Apply it only to a separately configured project after reviewing the migration and environment requirements. This repository does not contain project credentials or a hosted database dump.
 
-For the local dashboard, install the frontend dependencies with `npm ci` from `frontend/`, then configure only the Supabase project URL and publishable key in an ignored `frontend/.env.local`. Keep service-role keys, secret API keys, database passwords, and signing secrets out of browser variables and source control. Do not enable live generation.
+Live BAND/Lyzr generation is disabled by default. The application requires both live flags to be explicitly enabled and accepted before it will expose that operation. The public static demonstration does not include the authenticated dashboard or live-generation route.
 
-The local Next.js dashboard's `/demo` route calls only the stateless deterministic fixture endpoint. It does not require sign-in and does not persist data. Its presence is not evidence of sponsor integration or live campaign generation. The separately deployable public site is in `public-demo/`.
+## Evidence and sponsor disclosure
 
-## Data and deployment
+- **BAND + Lyzr:** one owner-accepted live CRC campaign completed with two Lyzr calls, eight BAND requests and zero revisions. It was approved and exported. The historical execution and private artifact are not included in this release candidate.
+- **Synthetic hosted acceptance:** authenticated HTTP, owner isolation, private Storage, budget reservation, approval and export were exercised with clearly identified synthetic campaigns. This is distinct from live provider inference.
+- **Latest collaboration persistence correction:** two generated handoffs and alignment outcome are now stored for future live runs. This correction passed 110 offline regression tests and the frontend production build; it has not been re-applied to or backfilled into the accepted historical campaign, nor independently exercised against the hosted database.
+- **AdaL:** an owner-confirmed text-only interaction in AdaL Desktop is not a CampaignCrew integration.
+- **Finch and Agent37:** CampaignCrew runtime integrations are unverified.
 
-The authenticated local runtime has been verified with owner-scoped campaign history and durable fixture approval. Production authentication must use `CAMPAIGN_AUTH_ALGORITHM=ES256` with the exact project Auth issuer, dynamic issuer-derived JWKS retrieval, and no HS256 secret or static-JWKS override.
+See [`docs/sponsors.md`](docs/sponsors.md), [`docs/architecture/CC-ADR-001.md`](docs/architecture/CC-ADR-001.md), [`docs/submission/evidence.md`](docs/submission/evidence.md), and [`docs/submission/readiness.md`](docs/submission/readiness.md) for scope and evidence boundaries.
 
-The public Pages deployment uses only the dependency-free `public-demo/` folder. In Cloudflare Pages, connect this repository, leave the project root at the repository root, choose no framework preset, leave the build command blank, and set the build output directory to `public-demo`. The site root serves the demo directly; its only data request is a same-origin GET of `campaign.json`. No environment variables, backend, private API routes, or authentication modules are part of this deployment.
+## Run locally
 
-The backend still uses local SQLite for authenticated campaign history and is not deployed. Do not expose private history, approval, export, or live-generation API routes until a Supabase persistence adapter, the reviewed schema/RLS/storage migration, and post-migration acceptance are complete. Never put a service-role or secret key in `NEXT_PUBLIC_*`. Live generation remains disabled. Do not add a paid plan, add-on, or custom domain for the public demo.
+See [`docs/setup.md`](docs/setup.md) for the isolated setup. Live generation remains disabled in the supplied environment template. Never commit `.env`, browser credentials beyond publishable values, service-role keys, provider secrets or private evidence.
+
+## Verification record
+
+The sanitized replacement passed **111/111 offline tests** with the documented web dependencies installed. The Next.js 16.4.6 production build succeeded. The added CI workflow is configuration only; it has not run. The optional Docker setup has not been built or run. These results do not constitute another hosted runtime test or a new public deployment.
+
+The deployed fixture demo's observed browser session recorded five same-origin requests, including the fixture fetch, and no external API or sponsor request. See [`docs/submission/public-demo-network-check.md`](docs/submission/public-demo-network-check.md) for its scope.
 
 ## Release status
 
-The public repository begins from an isolated sanitized root commit, with no private development history. Coordination notes, local paths, provider account identifiers, accepted campaign evidence, and private artifacts are excluded. No `LICENSE` file is included; the owner must choose a license before describing the project as open source.
+This is a sanitized release candidate prepared for owner review. It has not been pushed to the public repository or deployed. The prior published release and Cloudflare Pages demonstration remain unchanged. The candidate excludes private development history, environment values, user-specific project and campaign identifiers, logs, database files, downloaded artifacts and generated dependencies. See [`docs/submission/release-plan.md`](docs/submission/release-plan.md) for the proposed normal-descendant commit sequence.
+
+No `LICENSE` file is included. The owner must choose a license before describing the repository as open source.

@@ -1,0 +1,48 @@
+name: Offline regression and frontend build
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      CAMPAIGN_LIVE_ENABLED: "0"
+      CAMPAIGN_LIVE_GATES_ACCEPTED: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install pinned backend dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements-web.txt
+      - name: Run fixture-only regression suite
+        run: python -m unittest discover -s tests -v
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      CAMPAIGN_LIVE_ENABLED: "0"
+      CAMPAIGN_LIVE_GATES_ACCEPTED: "0"
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
+      CAMPAIGN_API_ORIGIN: http://127.0.0.1:8001
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - name: Install frontend lockfile dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Build authenticated frontend
+        working-directory: frontend
+        run: npm run build

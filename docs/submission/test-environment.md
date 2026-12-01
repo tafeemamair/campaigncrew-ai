@@ -23,10 +23,10 @@ The earlier 14 skips came from an initial run using the global Python 3.14 inter
 | `test_web_optional.OptionalWebTests.test_api_review_export` | FastAPI/httpx not installed |
 | `test_web_optional.OptionalWebTests.test_render_png` | Pillow not installed |
 
-No required coverage was lost. All 14 skipped cases passed when the same suite was run under `.venv-web`. The CI workflow installs the declared web dependencies and runs the complete suite; CI has been configured but not yet executed.
+No required coverage was lost. All 14 skipped cases passed when the same suite was run under `.venv-web`. GitHub Actions run [#46716735427](https://github.com/tafeemamair/campaigncrew-ai/actions/runs/46716735427) executed the published workflow. The backend job reported `Ran 111 tests` and `OK`, with no skips or failures.
 
 ## CI and containers
 
-The GitHub Actions workflow uses fixture tests and placeholder public frontend settings. It receives no provider credentials or Supabase service-role secret. Both live-generation flags are set to `0`.
+The GitHub Actions run passed both jobs: backend regression tests and the frontend production build. It used fixture tests and placeholder public frontend settings, received no provider credentials or Supabase service-role secret, and set both live-generation flags to `0`.
 
-The Dockerfiles and Compose configuration were prepared for an optional local run. No Docker image was built and no container runtime test was performed. Docker was already present on the workstation; it was not installed or started for this work.
+The Dockerfiles and Compose configuration are included for an optional local run. No Docker image was built and no container runtime test was performed. Docker was not installed or started for this work.

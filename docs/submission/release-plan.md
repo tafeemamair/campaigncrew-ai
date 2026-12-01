@@ -1,9 +1,9 @@
-# Proposed public commit sequence
+# Published public release sequence
 
-Create these as separate normal descendants of the accepted public `main` after the consolidated candidate is accepted:
+The consolidated sanitized release is published on public `main` as commit [d781c1727d0e0707e3a88a522d27ef6ce36b006e](https://github.com/tafeemamair/campaigncrew-ai/commit/d781c1727d0e0707e3a88a522d27ef6ce36b006e), a normal descendant of the prior release `d91c1c43e66bc41dab060cfb44c6c9995835382c`.
 
-1. `security: remove private historical evidence references` — remove the hard-coded historical campaign fallback, use generic smoke output paths, and retain the regression that unknown campaigns cannot load absent history.
-2. `ci: add fixture-only regression and frontend build checks` — add the least-privilege, secret-free GitHub Actions workflow.
-3. `build: add optional local containers and release evidence` — add the backend/frontend Dockerfiles, Compose and ignore files, setup guidance, regression skip record, browser network record, and updated submission readiness.
+1. [dc038d1](https://github.com/tafeemamair/campaigncrew-ai/commit/dc038d1) — `security: remove private historical evidence references`; includes the reviewed application and persistence source, regression updates, and historical evidence sanitization correction.
+2. [d03cf53](https://github.com/tafeemamair/campaigncrew-ai/commit/d03cf53) — `ci: add fixture-only regression and frontend build checks`; adds a least-privilege workflow without provider or production database credentials.
+3. [d781c17](https://github.com/tafeemamair/campaigncrew-ai/commit/d781c17) — `build: add optional local containers and release evidence`; adds Dockerfiles, Compose and ignore files, setup guidance, test and browser records, and submission documentation.
 
-The sequence is a preparation plan only. No commit has been created or pushed from this candidate, and no CI run or container runtime verification is claimed.
+GitHub Actions run [#46716735427](https://github.com/tafeemamair/campaigncrew-ai/actions/runs/46716735427) passed the 111-test backend suite with zero skips or failures and passed the frontend production build. Docker image and container runtime verification has not been performed.

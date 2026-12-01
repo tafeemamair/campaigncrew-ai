@@ -16,9 +16,13 @@ Permanent persistence migration execution and remote history were owner-confirme
 
 ## Offline implementation verification
 
-The sanitized replacement passed 111/111 offline regression tests in the existing `.venv-web` environment, with zero skips, failures or errors. Coverage includes owner-scoped repository behavior, synthetic hosted adapter requests, collaboration persistence success/failure, alignment retrieval, replay protection, campaign history, approval and ZIP content. The Next.js 16.4.6 production build succeeded before this release-consolidation-only change; frontend source and the static demo are unchanged. These checks do not establish a hosted retest of the latest collaboration persistence code.
+The sanitized release passed 111/111 regression tests in the existing `.venv-web` environment, with zero skips, failures or errors. GitHub Actions run [#46716735427](https://github.com/tafeemamair/campaigncrew-ai/actions/runs/46716735427) independently ran all 111 backend tests with zero skips or failures and passed the frontend production build. CI used fixture-only settings, both live flags at `0`, and no sponsor credentials or production service keys. Coverage includes owner-scoped repository behavior, synthetic hosted adapter requests, collaboration persistence success/failure, alignment retrieval, replay protection, campaign history, approval and ZIP content. These offline/CI results do not establish a hosted retest of the collaboration persistence correction.
 
-Earlier accepted regression records remain distinct: the private development run and sanitized public-release candidate each recorded 82 passing tests; later persistence readiness recorded 91, the offline Supabase runtime adapter recorded 96, and the repository-contract correction recorded 107. The current 110-test result supersedes none of those historical records; their original evidence is retained in the private development record.
+Earlier accepted regression records remain distinct: the private development run and sanitized public-release candidate each recorded 82 passing tests; later persistence readiness recorded 91, the offline Supabase runtime adapter recorded 96, and the repository-contract correction recorded 107. The 111-test public CI result supersedes none of those historical records; their original evidence is retained in the private development record.
+
+## Published public release and CI
+
+The sanitized release is published at [d781c1727d0e0707e3a88a522d27ef6ce36b006e](https://github.com/tafeemamair/campaigncrew-ai/commit/d781c1727d0e0707e3a88a522d27ef6ce36b006e). GitHub Actions run [#46716735427](https://github.com/tafeemamair/campaigncrew-ai/actions/runs/46716735427) passed the backend suite and frontend production build. No live provider credentials or production service keys were provided to CI. Docker runtime verification remains unperformed.
 
 ## Public fixture demonstration
 

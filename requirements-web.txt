@@ -1,0 +1,7 @@
+# Optional; installation requires network availability and sufficient RAM.
+fastapi==0.115.12
+uvicorn==0.34.2
+pydantic==2.11.4
+Pillow==11.2.1
+httpx==0.28.1
+cryptography==50.0.2

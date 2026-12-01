@@ -1,0 +1,5 @@
+# Optional Finch Rail 2 runtime. Exact top-level pins; requirements-finch.lock
+# pins the complete dependency graph with hashes (resolved for Windows/Python 3.11).
+mcp==2.3.0
+httpx2==2.10.0
+keyring==25.6.0

@@ -1,0 +1,2 @@
+# Vercel FastAPI service runtime. Hash-pinned transitive/runtime dependencies.
+-r requirements-web.lock

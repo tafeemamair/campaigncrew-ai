@@ -6,7 +6,7 @@ identity provider. This module never parses untrusted JWT claims or stores keys.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from contextlib import contextmanager
 import json
 import sqlite3
@@ -19,6 +19,7 @@ from typing import Any
 class AuthenticatedPrincipal:
     subject: str
     issuer: str
+    access_token: str | None = field(default=None, repr=False, compare=False)
 
     def __post_init__(self):
         if not isinstance(self.subject, str) or not self.subject.strip():
@@ -240,6 +241,11 @@ class CampaignRepository:
             raise ValueError('Invalid live campaign draft')
         draft_json = json.dumps(campaign_draft, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
         with self._db() as db:
+            # Acquire the writer reservation before the idempotency and pending
+            # checks. SQLite's IMMEDIATE isolation mode begins on first write;
+            # without an explicit begin, concurrent readers can both pass the
+            # checks before either one persists its attempt.
+            db.execute('BEGIN IMMEDIATE')
             existing = db.execute('''SELECT a.authorization_id,a.campaign_id,a.request_hash,r.status
                 FROM execution_authorizations a JOIN execution_requests r USING(authorization_id)
                 WHERE a.owner_id=? AND a.idempotency_key=?''', (owner_id, idempotency_key)).fetchone()
@@ -250,6 +256,10 @@ class CampaignRepository:
                                            (existing['campaign_id'], owner_id)).fetchone()
                 return {'created': False, 'campaign': json.loads(campaign_row['body_json']),
                         'authorization_id': existing['authorization_id'], 'status': existing['status']}
+            pending = db.execute("SELECT 1 FROM execution_requests WHERE owner_id=? AND status IN ('pending','result_read_uncertain') LIMIT 1",
+                                 (owner_id,)).fetchone()
+            if pending:
+                raise ValueError('An earlier live attempt requires reconciliation before a new attempt')
             db.execute('INSERT INTO campaigns VALUES(?,?,?,?,?)',
                        (campaign_id, owner_id, draft_json, 'pending_human_approval', now))
             db.execute('''INSERT INTO execution_authorizations

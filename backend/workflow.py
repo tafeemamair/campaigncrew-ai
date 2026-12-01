@@ -1,6 +1,7 @@
 from uuid import uuid4
 import hashlib
 import json
+from dataclasses import asdict
 from .models import Brief, Message, now
 from .providers import AgentExecutionProvider, CommunicationProvider
 from .validation import validate_concept, validate_copy
@@ -58,6 +59,6 @@ def run_campaign(brief: Brief, execution: AgentExecutionProvider, communication:
         calendar = [{'day': d, 'platform': brief.platforms[(d-1)%len(brief.platforms)], 'topic': topics[(d-1)%len(topics)], 'caption': copy['captions'][(d-1)%len(copy['captions'])]} for d in range(1,brief.duration+1)]
         if not all(isinstance(copy.get(k),str) and copy[k] for k in ('headline','cta')) or not copy['hashtags'] or not concept['palette']:
             raise ValueError('Invalid deliverables')
-        return {'campaign_id':campaign_id,'status':'pending_human_approval','mode':mode,'execution_provider':execution_mode,'communication_provider':communication_mode,'created_at':now(),'revision_count':revisions,'alignment_resolved':not revision_required,'visual_concept':concept,'copy':copy,'calendar':calendar,'logs':logs,'strategy':{'objective':brief.objective,'duration_days':brief.duration,'audience':brief.audience}}
+        return {'campaign_id':campaign_id,'status':'pending_human_approval','mode':mode,'execution_provider':execution_mode,'communication_provider':communication_mode,'created_at':now(),'brief':asdict(brief),'revision_count':revisions,'alignment_resolved':not revision_required,'visual_concept':concept,'copy':copy,'calendar':calendar,'logs':logs,'strategy':{'objective':brief.objective,'duration_days':brief.duration,'audience':brief.audience}}
     except Exception as exc:
         return {'campaign_id':campaign_id,'status':'failed','mode':mode,'execution_provider':execution_mode,'communication_provider':communication_mode,'revision_count':revisions,'logs':logs,'error_type':type(exc).__name__}

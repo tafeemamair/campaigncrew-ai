@@ -15,7 +15,7 @@ except ImportError:
     CRYPTO_AVAILABLE = False
 
 from backend.auth import (AuthenticationConfigurationError, AuthenticationError,
-                          SupabaseTokenVerifier)
+                          SupabaseTokenVerifier, _JwksHttpError)
 
 
 SECRET = 'test-only-supabase-hs256-secret-0123456789'
@@ -143,6 +143,34 @@ class SupabaseTokenVerificationTests(unittest.TestCase):
         with patch.dict('os.environ', env, clear=False):
             with self.assertRaises(AuthenticationConfigurationError):
                 SupabaseTokenVerifier.from_environment()
+
+    @unittest.skipUnless(CRYPTO_AVAILABLE, 'cryptography dependency not installed in this local runtime')
+    def test_jwks_fetch_unavailable_is_distinguished_from_invalid_response(self):
+        def unavailable(_url):
+            raise AuthenticationError('Supabase signing keys are unavailable')
+
+        verifier = SupabaseTokenVerifier('ES256', ISSUER, jwks_fetcher=unavailable)
+        with self.assertRaises(AuthenticationConfigurationError) as unavailable_error:
+            verifier._jwks.get()
+        self.assertEqual(str(unavailable_error.exception), 'Supabase signing keys are unavailable')
+
+        def invalid(_url):
+            raise AuthenticationError('Malformed bearer token')
+
+        verifier = SupabaseTokenVerifier('ES256', ISSUER, jwks_fetcher=invalid)
+        with self.assertRaises(AuthenticationConfigurationError) as invalid_error:
+            verifier._jwks.get()
+        self.assertEqual(str(invalid_error.exception),
+                         'Supabase signing-key endpoint response is invalid')
+
+        def upstream_error(_url):
+            raise _JwksHttpError(503)
+
+        verifier = SupabaseTokenVerifier('ES256', ISSUER, jwks_fetcher=upstream_error)
+        with self.assertRaises(AuthenticationConfigurationError) as http_error:
+            verifier._jwks.get()
+        self.assertEqual(http_error.exception.category, 'jwks_http_error')
+        self.assertEqual(http_error.exception.upstream_status, 503)
 
     @unittest.skipUnless(CRYPTO_AVAILABLE, 'cryptography dependency not installed in this local runtime')
     def test_asymmetric_verifier_fails_closed_on_wrong_key_alg_and_bad_signature(self):

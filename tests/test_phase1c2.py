@@ -20,10 +20,12 @@ class Phase1C2Tests(unittest.TestCase):
     def test_secure_loading(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)/'.env'
-            path.write_text('BAND_VISUAL_API_KEY=band_a_fixture_v\nBAND_COPY_API_KEY="band_a_fixture_c"\nUNRELATED=ignored\n')
+            path.write_text('BAND_VISUAL_API_KEY=band_a_fixture_v\nBAND_COPY_API_KEY="band_a_fixture_c"\nBAND_ROOM_ID=00000000-0000-4000-8000-000000000011\nBAND_VISUAL_AGENT_ID=00000000-0000-4000-8000-000000000012\nBAND_COPY_AGENT_ID=00000000-0000-4000-8000-000000000013\nUNRELATED=ignored\n')
             env = {}
             self.assertEqual(load_band_credentials(path,env),{'BAND_VISUAL_API_KEY':True,'BAND_COPY_API_KEY':True})
             self.assertNotIn('UNRELATED',env)
+            self.assertEqual(env['BAND_ROOM_ID'],'00000000-0000-4000-8000-000000000011')
+            self.assertEqual(env['BAND_VISUAL_AGENT_ID'],'00000000-0000-4000-8000-000000000012')
             path.write_text('BAND_VISUAL_API_KEY=band_a_fixture_v\nBAND_VISUAL_API_KEY=band_a_fixture_x\n')
             with self.assertRaises(ProviderError): load_band_credentials(path,{})
 
@@ -74,3 +76,8 @@ class Phase1C2Tests(unittest.TestCase):
         cid = service.create(Brief('Brand','Product','Goal','Audience','Tone',('#abcdef',),('Instagram',),1))['campaign_id']
         self.assertEqual(service.review(cid,False)['status'],'rejected')
         with self.assertRaises(ValueError): service.export(cid)
+
+    def test_unknown_campaign_does_not_load_private_historical_evidence(self):
+        service = CampaignService()
+        with self.assertRaises(KeyError):
+            service.get('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')

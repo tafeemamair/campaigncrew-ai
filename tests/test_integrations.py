@@ -11,7 +11,12 @@ from backend.providers import LocalTestCommunication
 from backend.models import Brief, Message
 from backend.workflow import run_campaign
 
-ENV = {'BAND_VISUAL_API_KEY':'fixture-visual','BAND_COPY_API_KEY':'fixture-copy','LYZR_API_KEY':'fixture-lyzr','LYZR_USER_ID':'fixture-user','LYZR_VISUAL_AGENT_ID':'fixture-v','LYZR_COPY_AGENT_ID':'fixture-c'}
+ENV = {'BAND_VISUAL_API_KEY':'fixture-visual','BAND_COPY_API_KEY':'fixture-copy',
+       'BAND_ROOM_ID':'00000000-0000-4000-8000-000000000001',
+       'BAND_VISUAL_AGENT_ID':'00000000-0000-4000-8000-000000000002',
+       'BAND_COPY_AGENT_ID':'00000000-0000-4000-8000-000000000003',
+       'LYZR_API_KEY':'fixture-lyzr','LYZR_USER_ID':'fixture-user',
+       'LYZR_VISUAL_AGENT_ID':'fixture-v','LYZR_COPY_AGENT_ID':'fixture-c'}
 
 
 class BandFixture:

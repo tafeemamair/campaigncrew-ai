@@ -16,6 +16,7 @@ import os
 import threading
 import time
 from typing import Any, Callable
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -28,7 +29,16 @@ class AuthenticationError(ValueError):
 
 
 class AuthenticationConfigurationError(RuntimeError):
-    pass
+    def __init__(self, message: str, *, category=None, upstream_status=None):
+        super().__init__(message)
+        self.category = category
+        self.upstream_status = upstream_status
+
+
+class _JwksHttpError(AuthenticationError):
+    def __init__(self, status_code: int):
+        super().__init__('JWKS HTTP request failed')
+        self.status_code = status_code
 
 
 def _unique_object(pairs):
@@ -100,6 +110,9 @@ class _JwksCache:
                 if response.geturl() != url or response.status != 200:
                     raise AuthenticationError('Supabase signing-key endpoint returned an unexpected response')
                 raw = response.read(65_537)
+        except HTTPError as exc:
+            exc.read(1024)
+            raise _JwksHttpError(exc.code) from None
         except AuthenticationError:
             raise
         except Exception:
@@ -118,10 +131,19 @@ class _JwksCache:
                 return self._keys
             try:
                 keys = self.fetcher(self.url)
-            except AuthenticationError:
-                raise AuthenticationConfigurationError('Supabase signing-key endpoint response is invalid') from None
+            except _JwksHttpError as exc:
+                raise AuthenticationConfigurationError(
+                    'Supabase signing-key endpoint response is invalid',
+                    category='jwks_http_error', upstream_status=exc.status_code) from None
+            except AuthenticationError as exc:
+                if str(exc) == 'Supabase signing keys are unavailable':
+                    raise AuthenticationConfigurationError('Supabase signing keys are unavailable',
+                                                            category='jwks_unavailable') from None
+                raise AuthenticationConfigurationError('Supabase signing-key endpoint response is invalid',
+                                                        category='jwks_response_invalid') from None
             except Exception:
-                raise AuthenticationConfigurationError('Supabase signing keys are unavailable') from None
+                raise AuthenticationConfigurationError('Supabase signing keys are unavailable',
+                                                        category='jwks_unavailable') from None
             if not isinstance(keys, list) or not 1 <= len(keys) <= 32 or any(not isinstance(key, dict) for key in keys):
                 raise AuthenticationConfigurationError('Supabase signing-key set is invalid')
             self._keys = keys

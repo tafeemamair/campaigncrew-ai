@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import time
+from dataclasses import asdict
 from pathlib import Path
 from typing import Callable
 from uuid import UUID, uuid4
@@ -22,7 +24,23 @@ from .persistence import (AuthenticatedCampaignWorkflow, AuthenticatedPrincipal,
 from .providers import LocalTestCommunication
 from .rendering import PillowRenderer, SVGRenderer
 from .sponsor_http import ProviderError
+from .supabase_persistence import (SupabaseCampaignRepository, SupabaseDataApi,
+                                  SupabasePersistenceError)
 from .workflow import run_campaign
+
+
+logger = logging.getLogger(__name__)
+_AUTH_CONFIGURATION_CATEGORIES = {
+    'Supabase Auth verification is not configured': 'issuer_missing',
+    'Set CAMPAIGN_AUTH_ALGORITHM to the project signing algorithm': 'algorithm_missing',
+    'Server-only HS256 signing secret is required': 'hs256_secret_missing',
+    'Remove CAMPAIGN_AUTH_HS256_SECRET for asymmetric signing': 'hs256_secret_set_for_es256',
+    'Supabase signing keys are unavailable': 'jwks_unavailable',
+    'Supabase signing-key endpoint response is invalid': 'jwks_response_invalid',
+    'Supabase signing-key set is invalid': 'jwks_key_set_invalid',
+    'Configured JWKS JSON is invalid': 'static_jwks_invalid',
+    'Configured JWKS must contain public keys only': 'static_jwks_not_public_only',
+}
 
 
 class StrictRequest(BaseModel):
@@ -57,8 +75,19 @@ def authenticate_request(request: Request, authorization: str | None = Header(de
         if verifier is None:
             verifier = SupabaseTokenVerifier.from_environment()
             request.app.state.auth_verifier = verifier
-        return verifier.verify(token)
-    except AuthenticationConfigurationError:
+        verified = verifier.verify(token)
+        # The verified user token is passed only to the persistence adapter for
+        # RLS-scoped reads and owner decisions. The principal hides it from repr.
+        return AuthenticatedPrincipal(verified.subject, verified.issuer, access_token=token)
+    except AuthenticationConfigurationError as exc:
+        category = getattr(exc, 'category', None) or _AUTH_CONFIGURATION_CATEGORIES.get(
+            str(exc), 'other_verifier_configuration')
+        upstream_status = getattr(exc, 'upstream_status', None)
+        if isinstance(upstream_status, int) and not isinstance(upstream_status, bool):
+            logger.error('Supabase Auth verifier unavailable; category=%s upstream_status=%d',
+                         category, upstream_status)
+        else:
+            logger.error('Supabase Auth verifier unavailable; category=%s', category)
         raise HTTPException(503, 'Authentication verification is not configured') from None
     except AuthenticationError:
         raise HTTPException(401, 'Invalid or expired access token', headers={'WWW-Authenticate': 'Bearer'}) from None
@@ -90,7 +119,14 @@ def create_app(*, repository: CampaignRepository | None = None,
 
     def repo() -> CampaignRepository:
         if app.state.repository is None:
-            app.state.repository = CampaignRepository(app.state.database_path)
+            persistence_backend = os.environ.get('CAMPAIGN_PERSISTENCE_BACKEND', 'sqlite').strip().casefold()
+            if persistence_backend == 'sqlite':
+                app.state.repository = CampaignRepository(app.state.database_path)
+            elif persistence_backend == 'supabase':
+                from .supabase_persistence import SupabaseCampaignRepository
+                app.state.repository = SupabaseCampaignRepository.from_environment()
+            else:
+                raise HTTPException(503, 'Campaign persistence backend is not configured')
         return app.state.repository
 
     def owned_campaign(principal: AuthenticatedPrincipal, campaign_id: str):
@@ -105,10 +141,31 @@ def create_app(*, repository: CampaignRepository | None = None,
         from .integrated_smoke import prepare
         return prepare(allow_live=True, evidence=evidence)
 
+    def live_storage_ready():
+        backend = os.environ.get('CAMPAIGN_PERSISTENCE_BACKEND', 'sqlite').strip().casefold()
+        if backend != 'supabase':
+            return False
+        try:
+            # Validate presence and endpoint shape without opening a network request.
+            SupabaseDataApi.from_environment()
+            return True
+        except (TypeError, ValueError):
+            return False
+
     @app.get('/health')
     def health():
         return {'status': 'ok', 'mode': 'local_fixture',
-                'live_generation_enabled': os.environ.get('CAMPAIGN_LIVE_ENABLED', '0') == '1'}
+                'live_generation_enabled': (os.environ.get('CAMPAIGN_LIVE_ENABLED', '0') == '1'
+                    and os.environ.get('CAMPAIGN_LIVE_GATES_ACCEPTED', '0') == '1'
+                    and live_storage_ready())}
+
+    @app.get('/api/live/status')
+    def live_status(principal: AuthenticatedPrincipal = Depends(authenticate_request)):
+        # Readiness only; credentials and provider configuration are never returned.
+        enabled = (os.environ.get('CAMPAIGN_LIVE_ENABLED', '0') == '1'
+                   and os.environ.get('CAMPAIGN_LIVE_GATES_ACCEPTED', '0') == '1'
+                   and live_storage_ready())
+        return {'enabled': enabled, 'limits': {'lyzr_calls': 2, 'band_requests': 8, 'revisions': 0}}
 
     @app.post('/api/demo/campaigns', status_code=201)
     def create_demo_campaign(request: CampaignRequest):
@@ -125,6 +182,11 @@ def create_app(*, repository: CampaignRepository | None = None,
                 principal, _brief(request))
         except ValueError:
             raise HTTPException(422, 'Invalid campaign brief') from None
+        except SupabasePersistenceError as exc:
+            logger.error('campaign_persistence_failed resource=%s upstream_status=%s upstream_code=%s',
+                         exc.resource or 'unknown', exc.upstream_status or 'unavailable',
+                         exc.upstream_code or 'unavailable')
+            raise HTTPException(500, 'Campaign persistence failed') from None
 
     @app.get('/api/campaigns')
     def campaign_history(principal: AuthenticatedPrincipal = Depends(authenticate_request),
@@ -192,7 +254,10 @@ def create_app(*, repository: CampaignRepository | None = None,
                               principal: AuthenticatedPrincipal = Depends(authenticate_request)):
         if format not in ('png', 'svg'):
             raise HTTPException(422, 'Unsupported graphic format')
-        campaign = owned_campaign(principal, campaign_id)
+        repository = repo()
+        campaign = repository.get_campaign(principal, campaign_id)
+        if campaign is None:
+            raise HTTPException(404, 'Campaign not found')
         try:
             data = export_campaign(campaign,
                 (SVGRenderer() if format == 'svg' else PillowRenderer()) if graphic else None)
@@ -200,15 +265,27 @@ def create_app(*, repository: CampaignRepository | None = None,
             raise HTTPException(409, 'Human approval required before export') from None
         except ImportError:
             raise HTTPException(503, 'Renderer unavailable') from None
-        return Response(data, media_type='application/zip',
-                        headers={'Content-Disposition': 'attachment; filename="campaign.zip"',
-                                 'Cache-Control': 'private, no-store'})
+        headers = {'Content-Disposition': 'attachment; filename="campaign.zip"',
+                   'Cache-Control': 'private, no-store'}
+        if isinstance(repository, SupabaseCampaignRepository):
+            try:
+                artifact_id, data = repository.store_approved_export(principal, campaign_id, data)
+            except ValueError:
+                raise HTTPException(409, 'Human approval is required before export') from None
+            except PermissionError:
+                raise HTTPException(404, 'Campaign not found') from None
+            except SupabasePersistenceError:
+                raise HTTPException(503, 'Private campaign export storage is unavailable') from None
+            headers['X-Campaign-Artifact-ID'] = artifact_id
+        return Response(data, media_type='application/zip', headers=headers)
 
     @app.post('/api/live/campaigns', status_code=201)
     def create_live_campaign(request: LiveCampaignRequest,
                              idempotency_key: str | None = Header(default=None, alias='Idempotency-Key'),
                              principal: AuthenticatedPrincipal = Depends(authenticate_request)):
-        if os.environ.get('CAMPAIGN_LIVE_ENABLED', '0') != '1':
+        if (os.environ.get('CAMPAIGN_LIVE_ENABLED', '0') != '1'
+                or os.environ.get('CAMPAIGN_LIVE_GATES_ACCEPTED', '0') != '1'
+                or not live_storage_ready()):
             raise HTTPException(503, 'Live generation is disabled')
         if request.confirm_live_generation is not True:
             raise HTTPException(400, 'Explicit live-generation confirmation is required')
@@ -226,16 +303,26 @@ def create_app(*, repository: CampaignRepository | None = None,
             'generation_state': 'in_progress',
             'mode': 'lyzr_api+band_rest',
             'created_at': now(),
-            'brief': request.model_dump(exclude={'confirm_live_generation'}),
+            'brief': asdict(brief),
+            'execution_provider': 'lyzr_api',
+            'communication_provider': 'band_rest',
+            'revision_count': 0,
+            'alignment_resolved': False,
+            'strategy': {'objective': brief.objective, 'duration_days': brief.duration,
+                         'audience': brief.audience},
         }
-        repo_obj = repo()
         try:
+            repo_obj = repo()
             attempt = repo_obj.prepare_live_attempt(
                 principal, campaign_id=campaign_id, campaign_draft=draft,
                 authorization_id=str(uuid4()), idempotency_key=idempotency_key,
                 request_hash=request_hash, expires_at=time.time() + 900)
+        except HTTPException:
+            raise
         except (ValueError, PermissionError):
             raise HTTPException(409, 'Live request authorization or idempotency conflict') from None
+        except SupabasePersistenceError:
+            raise HTTPException(503, 'Live execution state could not be safely persisted; provider calls were not started') from None
         if not attempt['created']:
             saved = repo_obj.get_campaign(principal, attempt['campaign']['campaign_id'])
             if attempt['status'] == 'succeeded' and saved and saved.get('generation_state') == 'complete':
@@ -276,8 +363,12 @@ def create_app(*, repository: CampaignRepository | None = None,
             repo_obj.finish_execution(principal, authorization_id, status='succeeded')
             return saved
         except Exception as exc:
-            state = repo_obj.get_execution_by_authorization(principal, authorization_id)
-            if state and (state['lyzr_used'] > 0 or state['band_used'] > 0):
+            try:
+                state = repo_obj.get_execution_by_authorization(principal, authorization_id)
+            except Exception:
+                # If durable state cannot be read, conservatively block replay.
+                state = None
+            if state is None or state['lyzr_used'] > 0 or state['band_used'] > 0:
                 outcome = 'result_read_uncertain'
             else:
                 outcome = 'failed'

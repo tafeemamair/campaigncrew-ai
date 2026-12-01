@@ -1,8 +1,11 @@
 import sqlite3
 import tempfile
+import threading
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from uuid import uuid4
 
 from backend.agents import FixtureExecution
 from backend.models import Brief
@@ -107,6 +110,46 @@ class CampaignPersistenceTests(unittest.TestCase):
             with reopened._db() as db:
                 db.execute("UPDATE execution_requests SET status='pending' WHERE authorization_id=?",
                            ('authorization-1',))
+
+    def test_unresolved_live_attempt_blocks_a_new_idempotency_key(self):
+        campaign = self.create_campaign()
+        self.repo.prepare_live_attempt(self.owner, campaign_id='11111111-1111-4111-8111-111111111111',
+            campaign_draft={'campaign_id': '11111111-1111-4111-8111-111111111111',
+                            'generation_state': 'in_progress', 'status': 'pending_human_approval'},
+            authorization_id='22222222-2222-4222-8222-222222222222',
+            idempotency_key='33333333-3333-4333-8333-333333333333',
+            request_hash='a' * 64, expires_at=time.time() + 600)
+        with self.assertRaisesRegex(ValueError, 'requires reconciliation'):
+            self.repo.prepare_live_attempt(self.owner, campaign_id='44444444-4444-4444-8444-444444444444',
+                campaign_draft={'campaign_id': '44444444-4444-4444-8444-444444444444',
+                                'generation_state': 'in_progress', 'status': 'pending_human_approval'},
+                authorization_id='55555555-5555-4555-8555-555555555555',
+                idempotency_key='66666666-6666-4666-8666-666666666666',
+                request_hash='b' * 64, expires_at=time.time() + 600)
+
+    def test_concurrent_live_attempts_allow_only_one_owner_attempt(self):
+        barrier = threading.Barrier(2)
+        repositories = [CampaignRepository(self.path), CampaignRepository(self.path)]
+
+        def prepare(index):
+            campaign_id, auth_id, idem = (str(uuid4()) for _ in range(3))
+            barrier.wait(timeout=5)
+            try:
+                result = repositories[index].prepare_live_attempt(
+                    self.owner, campaign_id=campaign_id,
+                    campaign_draft={'campaign_id': campaign_id, 'generation_state': 'in_progress',
+                                    'status': 'pending_human_approval'},
+                    authorization_id=auth_id, idempotency_key=idem,
+                    request_hash=str(index + 1) * 64, expires_at=time.time() + 600)
+                return ('created', result['campaign']['campaign_id'])
+            except ValueError as exc:
+                return ('blocked', str(exc))
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            outcomes = list(pool.map(prepare, range(2)))
+        self.assertEqual([kind for kind, _ in outcomes].count('created'), 1)
+        self.assertEqual([kind for kind, _ in outcomes].count('blocked'), 1)
+        self.assertIn('requires reconciliation', next(value for kind, value in outcomes if kind == 'blocked'))
 
     def test_budget_and_expiry_inputs_fail_closed(self):
         campaign = self.create_campaign()

@@ -7,12 +7,24 @@ from uuid import UUID
 from .models import Message
 from .sponsor_http import HTTPS, ProviderError, required
 
-ROOM = '3fbf34b1-ce85-4d53-9388-0f7c66d60cf8'
+ROOM = '00000000-0000-4000-8000-000000000001'
 AGENTS = {
-    'visual': ('22cc5760-a971-431a-a381-11544072fb97','aisantafeem/campaigncrew-visual','CampaignCrew Visual'),
-    'copy': ('1b102510-a60c-4996-8db5-60e6db572f6d','aisantafeem/campaigncrew-copy','CampaignCrew Copy'),
+    'visual': ('00000000-0000-4000-8000-000000000002','campaigncrew-visual','CampaignCrew Visual'),
+    'copy': ('00000000-0000-4000-8000-000000000003','campaigncrew-copy','CampaignCrew Copy'),
 }
 BASE_URL = 'https://app.band.ai/api/v1'
+
+
+def configured_band_identity(environ=None):
+    values = os.environ if environ is None else environ
+    room = str(UUID(values.get('BAND_ROOM_ID') or ROOM))
+    agents = {
+        role: (str(UUID(values.get(f'BAND_{role.upper()}_AGENT_ID') or data[0])), *data[1:])
+        for role, data in AGENTS.items()
+    }
+    if agents['visual'][0] == agents['copy'][0]:
+        raise ValueError('Distinct BAND agent identifiers are required')
+    return room, agents
 
 
 @dataclass(frozen=True)
@@ -107,8 +119,7 @@ class BandCommunication:
         self.keys = {role:required(f'BAND_{role.upper()}_API_KEY') for role in AGENTS}
         if self.keys['visual'] == self.keys['copy']:
             raise ProviderError('Two distinct agent credentials required')
-        self.room = str(UUID(os.environ.get('BAND_ROOM_ID',ROOM)))
-        self.agents = {role:(str(UUID(os.environ.get(f'BAND_{role.upper()}_AGENT_ID', data[0]))),*data[1:]) for role,data in AGENTS.items()}
+        self.room, self.agents = configured_band_identity()
         self.http = transport or HTTPS(allow_live=allow_live)
         if transport is not None:
             self.mode = 'band_contract_fixture'

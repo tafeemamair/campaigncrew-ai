@@ -5,7 +5,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from .band import BandCommunication, ROOM, AGENTS
+from .band import BandCommunication, configured_band_identity
 from .band_config import load_band_credentials
 from .lyzr import LyzrExecution
 from .lyzr_smoke import verify_config, digest
@@ -14,8 +14,8 @@ from .workflow import run_campaign
 from .sponsor_http import ProviderError
 from .finch_runtime import FinchResearchExecution
 
-RESULT=Path('artifacts/integrated-campaign.jsonl')
-DRAFT=Path('artifacts/integrated-campaign-draft.json')
+RESULT=Path('artifacts/campaign-events.jsonl')
+DRAFT=Path('artifacts/campaign-draft.json')
 DEADLINE=60
 LYZR_BUDGET=2
 BAND_BUDGET=8
@@ -32,7 +32,8 @@ def prepare(allow_live=False,evidence=None):
 
 def verify_pair(lyzr,band):
     verify_config(lyzr)
-    if band.room!=ROOM or band.agents!=AGENTS or band.remaining!=BAND_BUDGET or band.polls!=1 or band.timeout!=10 or band.pending or band.active:
+    expected_room, expected_agents = configured_band_identity()
+    if band.room!=expected_room or band.agents!=expected_agents or band.remaining!=BAND_BUDGET or band.polls!=1 or band.timeout!=10 or band.pending or band.active:
         raise ProviderError('Integrated BAND configuration mismatch')
 
 

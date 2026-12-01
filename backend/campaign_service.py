@@ -55,11 +55,17 @@ def export_campaign(campaign, renderer=None):
     for row in campaign['calendar']:
         writer.writerow({k:("'"+v if isinstance(v,str) and v.lstrip().startswith(('=','+','-','@')) else v) for k,v in row.items()})
     with zipfile.ZipFile(content,'w',zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr('campaign.json',json.dumps(campaign,indent=2))
-        archive.writestr('calendar.csv',calendar.getvalue())
+        def add_file(name, value):
+            info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o600 << 16
+            archive.writestr(info, value)
+
+        add_file('campaign.json',json.dumps(campaign,indent=2))
+        add_file('calendar.csv',calendar.getvalue())
         if renderer:
             filename = getattr(renderer,'filename','creative.png')
             if filename not in ('creative.png','creative.svg'):
                 raise ValueError('Unsupported graphic format')
-            archive.writestr(filename,renderer.render(campaign['visual_concept'],campaign['copy']))
+            add_file(filename,renderer.render(campaign['visual_concept'],campaign['copy']))
     return content.getvalue()

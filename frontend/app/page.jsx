@@ -52,6 +52,9 @@ export default function Dashboard() {
   const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState('creative');
   const [selectedTemplate, setSelectedTemplate] = useState('analytics');
+  const [liveEnabled, setLiveEnabled] = useState(false);
+  const [liveConfirmed, setLiveConfirmed] = useState(false);
+  const liveAttemptRef = useRef(null);
 
   function updateSession(value) {
     sessionRef.current = value;
@@ -97,6 +100,20 @@ export default function Dashboard() {
       })
       .catch(e => { if (active) setError(`Campaign history could not be loaded: ${e.message}`); })
       .finally(() => { if (active) setLoadingSaved(false); });
+    return () => { active = false; };
+  }, [session]);
+
+  useEffect(() => {
+    if (!session) {
+      setLiveEnabled(false);
+      setLiveConfirmed(false);
+      return undefined;
+    }
+    let active = true;
+    getAccessToken()
+      .then(accessToken => api('/api/live/status', {}, accessToken))
+      .then(value => { if (active) setLiveEnabled(value.enabled === true); })
+      .catch(() => { if (active) setLiveEnabled(false); });
     return () => { active = false; };
   }, [session]);
 
@@ -165,6 +182,8 @@ export default function Dashboard() {
     setCampaignHistory([]);
     setPreviewUrl('');
     setError('');
+    setLiveConfirmed(false);
+    liveAttemptRef.current = null;
   }
 
   async function generate(event) {
@@ -182,6 +201,39 @@ export default function Dashboard() {
       const created = await api('/api/campaigns', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
       }, await getAccessToken());
+      setCampaign(created);
+      setCampaignHistory(history => [created, ...history.filter(item => item.campaign_id !== created.campaign_id)]);
+      setActiveTab('creative');
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
+  }
+
+  async function generateLive() {
+    if (!liveEnabled || !liveConfirmed || busy) return;
+    const payload = {
+      ...brief,
+      colors: brief.colors.split(',').map(value => value.trim()).filter(Boolean),
+      platforms: brief.platforms.split(',').map(value => value.trim()).filter(Boolean),
+      duration: Number(brief.duration),
+      confirm_live_generation: true,
+    };
+    const fingerprint = JSON.stringify(payload);
+    if (liveAttemptRef.current && liveAttemptRef.current.fingerprint !== fingerprint) {
+      setError('A live attempt may still be unresolved. Keep the original brief and reuse its idempotency key before starting another request.');
+      return;
+    }
+    if (!liveAttemptRef.current) {
+      liveAttemptRef.current = { key: crypto.randomUUID(), fingerprint };
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const created = await api('/api/live/campaigns', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': liveAttemptRef.current.key },
+        body: JSON.stringify(payload),
+      }, await getAccessToken());
+      liveAttemptRef.current = null;
+      setLiveConfirmed(false);
       setCampaign(created);
       setCampaignHistory(history => [created, ...history.filter(item => item.campaign_id !== created.campaign_id)]);
       setActiveTab('creative');
@@ -223,7 +275,7 @@ export default function Dashboard() {
         <section className="panel" style={{ maxWidth: 520, margin: '10vh auto' }}>
           <span className="eyebrow">CAMPAIGN STUDIO</span>
           <h1>CampaignCrew <em>AI</em></h1>
-          {!authConfigured ? <p role="alert" className="error">Owner setup required: configure the public Supabase URL and publishable key for this frontend, and the exact project Auth issuer and signing algorithm for FastAPI. For asymmetric signing such as ES256, leave signing-secret and static-JWKS overrides unset so the server retrieves the project JWKS securely.</p> : <>
+          {!authConfigured ? <p role="alert" className="error">Owner setup required: configure the public Supabase URL and publishable key for this local frontend, and the server-only Auth issuer and HS256 secret for FastAPI.</p> : <>
             <p className="muted">Sign in with an existing CampaignCrew Supabase Auth account to open private campaign history. No account is created here.</p>
             <form onSubmit={signIn}>
               <label>Email<input autoComplete="username" type="email" required value={email} onChange={event => setEmail(event.target.value)} /></label>
@@ -232,7 +284,6 @@ export default function Dashboard() {
               <button disabled={authBusy}>{authBusy ? 'Signing in…' : 'Sign in'}</button>
             </form>
           </>}
-          <p className="muted"><a href="/demo">Open the public deterministic demo without signing in</a></p>
         </section>
       </main>
     );
@@ -284,6 +335,20 @@ export default function Dashboard() {
             ))}
             <button disabled={busy}>{busy ? 'Working…' : 'Generate demo campaign'}</button>
           </form>
+          <section className="live-generation" aria-labelledby="live-title">
+            <span className="eyebrow">CONTROLLED LIVE RUN</span>
+            <h3 id="live-title">BAND + Lyzr campaign</h3>
+            <p className="muted">{liveEnabled
+              ? 'One explicit run: at most 2 Lyzr calls, 8 BAND requests, and 0 revisions. An uncertain result is never replayed.'
+              : 'Live generation is disabled by the server-side execution and persistence gates.'}</p>
+            <label className="live-confirm-label">
+              <input type="checkbox" checked={liveConfirmed} disabled={!liveEnabled || busy}
+                onChange={event => setLiveConfirmed(event.target.checked)} />
+              I authorize one live run for this exact brief.
+            </label>
+            <button type="button" className="live-button" disabled={!liveEnabled || !liveConfirmed || busy}
+              onClick={generateLive}>{busy ? 'Working…' : 'Generate live campaign'}</button>
+          </section>
         </details>
 
         <section className="panel campaign-panel">
@@ -307,6 +372,11 @@ export default function Dashboard() {
             </nav>
 
             {activeTab === 'creative' && <section className="tab-content" aria-label="Creative preview">
+              <div className="brief-context">
+                <div><span className="eyebrow">PRODUCT</span><strong>{campaign.brief?.product || campaign.visual_concept?.brand}</strong></div>
+                <div><span className="eyebrow">OBJECTIVE</span><strong>{campaign.brief?.objective || campaign.strategy?.objective}</strong></div>
+                <div><span className="eyebrow">AUDIENCE</span><strong>{campaign.brief?.audience || campaign.strategy?.audience}</strong></div>
+              </div>
               <div className="template-picker" aria-label="Creative layout templates">
                 <span>Layout</span>
                 {templates.map(([key, label]) => <button key={key} type="button" className={selectedTemplate === key ? 'template-choice selected-template' : 'template-choice'} onClick={() => setSelectedTemplate(key)}>{label}</button>)}
@@ -335,7 +405,7 @@ export default function Dashboard() {
             </section>}
 
             {activeTab === 'collaboration' && <section className="tab-content" aria-label="Agent collaboration history">
-              <div className="section-intro"><div><span className="eyebrow">AGENT ACTIVITY</span><h3>Creative handoff timeline</h3></div><span className="muted">{campaign.logs.length} messages</span></div>
+              <div className="section-intro"><div><span className="eyebrow">AGENT ACTIVITY</span><h3>Creative handoff timeline</h3><p className="muted">Alignment {campaign.alignment_resolved ? 'resolved' : 'unresolved'} · {campaign.revision_count} revisions</p></div><span className="muted">{campaign.logs.length} messages</span></div>
               <ol className="activity-timeline">{[...campaign.logs].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)).map(log => <li className="timeline-item" key={log.message_id}>
                 <span className="timeline-marker" />
                 <article className="timeline-card"><div className="timeline-heading"><strong>{log.sender} <span>→</span> {log.recipient}</strong><time dateTime={log.timestamp}>{new Date(log.timestamp).toLocaleString()}</time></div><span className="activity-kind">{log.kind}</span>

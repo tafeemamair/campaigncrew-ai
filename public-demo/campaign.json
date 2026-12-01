@@ -1,0 +1,78 @@
+{
+  "mode": "local_fixture",
+  "status": "pending_human_approval",
+  "visual_concept": {
+    "brand": "Creator Retention Coach",
+    "layout": "Analytics composition with abstract product illustration and clear CTA footer",
+    "headline": "Creator analytics: Improve content retention",
+    "tone": "Helpful and professional",
+    "rationale": "Focus on Improve content retention for Video creators",
+    "palette": [
+      "#18243D",
+      "#FFB347"
+    ]
+  },
+  "copy": {
+    "headline": "Creator analytics: Improve content retention",
+    "cta": "Explore Creator analytics",
+    "captions": [
+      "Creative prompt: Start with the audience you want to reach. Creator analytics for Video creators.",
+      "For Video creators: Put one clear objective at the center of your next idea. Keep improve content retention as the campaign objective.",
+      "Creative prompt: Shape a message around what your audience cares about. Creator analytics for Video creators.",
+      "For Video creators: Give the next campaign a focused creative direction. Keep improve content retention as the campaign objective.",
+      "Creative prompt: Keep the product story clear from first line to final frame. Creator analytics for Video creators.",
+      "For Video creators: Choose a useful angle, then build the post around it. Keep improve content retention as the campaign objective.",
+      "Creative prompt: Close the week by turning your objective into a fresh brief. Creator analytics for Video creators."
+    ],
+    "hashtags": [
+      "#CreatorAnalytics",
+      "#VideoCreators",
+      "#CreatorRetentionCoach",
+      "#CampaignIdeas"
+    ]
+  },
+  "calendar": [
+    {
+      "day": 1,
+      "platform": "Instagram",
+      "topic": "Introduction",
+      "caption": "Creative prompt: Start with the audience you want to reach. Creator analytics for Video creators."
+    },
+    {
+      "day": 2,
+      "platform": "LinkedIn",
+      "topic": "Audience problem",
+      "caption": "For Video creators: Put one clear objective at the center of your next idea. Keep improve content retention as the campaign objective."
+    },
+    {
+      "day": 3,
+      "platform": "Instagram",
+      "topic": "Product benefit",
+      "caption": "Creative prompt: Shape a message around what your audience cares about. Creator analytics for Video creators."
+    },
+    {
+      "day": 4,
+      "platform": "LinkedIn",
+      "topic": "How it works",
+      "caption": "For Video creators: Give the next campaign a focused creative direction. Keep improve content retention as the campaign objective."
+    },
+    {
+      "day": 5,
+      "platform": "Instagram",
+      "topic": "Use case",
+      "caption": "Creative prompt: Keep the product story clear from first line to final frame. Creator analytics for Video creators."
+    },
+    {
+      "day": 6,
+      "platform": "LinkedIn",
+      "topic": "Reminder",
+      "caption": "For Video creators: Choose a useful angle, then build the post around it. Keep improve content retention as the campaign objective."
+    },
+    {
+      "day": 7,
+      "platform": "Instagram",
+      "topic": "Call to action",
+      "caption": "Creative prompt: Close the week by turning your objective into a fresh brief. Creator analytics for Video creators."
+    }
+  ]
+}

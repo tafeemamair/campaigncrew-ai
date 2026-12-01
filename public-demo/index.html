@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="A stateless, deterministic CampaignCrew AI demonstration using a committed fixture.">
+    <title>CampaignCrew AI — Public Demo</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <a class="wordmark" href="/" aria-label="CampaignCrew AI home">CampaignCrew <span>AI</span></a>
+        <a class="source-link" href="https://github.com/tafeemamair/campaigncrew-ai">View source</a>
+      </header>
+
+      <section class="hero" aria-labelledby="page-title">
+        <p class="eyebrow">PUBLIC DETERMINISTIC DEMO</p>
+        <h1 id="page-title">A campaign built by <em>two agents.</em></h1>
+        <p class="intro">See a visual concept and copy collaborate on a seven-day sample campaign.</p>
+        <div class="disclosure" role="note">
+          This demo loads a fixed fixture. It does not call sponsors or AI models, save campaign data, or expose sign-in, approval, export, or live-generation features.
+        </div>
+        <button id="run-demo" type="button">Run deterministic demo</button>
+        <p id="demo-status" class="status" aria-live="polite"></p>
+      </section>
+
+      <section id="campaign" class="campaign" aria-live="polite" hidden>
+        <div class="campaign-heading">
+          <div>
+            <p class="eyebrow">FIXTURE CAMPAIGN</p>
+            <h2 id="campaign-title"></h2>
+          </div>
+          <span id="campaign-state" class="badge"></span>
+        </div>
+        <p id="campaign-rationale" class="rationale"></p>
+        <div class="palette" id="campaign-palette" aria-label="Campaign color palette"></div>
+
+        <div class="content-grid">
+          <section class="card" aria-labelledby="copy-title">
+            <p class="eyebrow">COPY AGENT</p>
+            <h3 id="copy-title"></h3>
+            <p id="copy-cta" class="cta"></p>
+            <ul id="hashtags" class="hashtags"></ul>
+            <ol id="captions" class="captions"></ol>
+          </section>
+
+          <section class="card calendar-card" aria-labelledby="calendar-title">
+            <p class="eyebrow">VISUAL + COPY HANDOFF</p>
+            <h3 id="calendar-title">Seven-day calendar</h3>
+            <ol id="calendar" class="calendar"></ol>
+          </section>
+        </div>
+        <p class="footer-note">Fixture output only. It is not a live sponsor result and cannot be approved or exported here.</p>
+      </section>
+
+      <footer class="footer">
+        <span>CampaignCrew AI · Diwali Festiverse Agent-to-Agent Hackathon</span>
+        <a href="https://github.com/tafeemamair/campaigncrew-ai">Public source repository</a>
+      </footer>
+    </main>
+  </body>
+</html>

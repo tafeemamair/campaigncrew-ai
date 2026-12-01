@@ -10,6 +10,7 @@ __pycache__/
 .pytest_cache/
 node_modules/
 .next/
+out/
 artifacts/
 *.pem
 *.key

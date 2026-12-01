@@ -25,16 +25,16 @@ $env:CAMPAIGN_LIVE_ENABLED = '0'
 
 For the local dashboard, install the frontend dependencies with `npm ci` from `frontend/`, then configure only the Supabase project URL and publishable key in an ignored `frontend/.env.local`. Keep service-role keys, secret API keys, database passwords, and signing secrets out of browser variables and source control. Do not enable live generation.
 
-The public `/demo` route calls only the stateless deterministic fixture endpoint. It does not require sign-in and does not persist data. Its presence is not evidence of sponsor integration or live campaign generation.
+The local Next.js dashboard's `/demo` route calls only the stateless deterministic fixture endpoint. It does not require sign-in and does not persist data. Its presence is not evidence of sponsor integration or live campaign generation. The separately deployable public site is in `public-demo/`.
 
 ## Data and deployment
 
-The authenticated local runtime has been verified with owner-scoped campaign history and durable fixture approval. Production authentication must use `CAMPAIGN_AUTH_ALGORITHM=ES256` with the exact project Auth issuer, dynamic issuer-derived JWKS retrieval, and no HS256 secret or static-JWKS override. For the hosted demo, set `CAMPAIGN_VERCEL_SERVICES=1` on the frontend service. The sanitized `vercel.json` is demo-only: it routes `/api/demo/campaigns` and `/health` to FastAPI while leaving private API paths unavailable. It keeps the browser and API on one origin, so no CORS allowlist is needed for this public fixture.
+The authenticated local runtime has been verified with owner-scoped campaign history and durable fixture approval. Production authentication must use `CAMPAIGN_AUTH_ALGORITHM=ES256` with the exact project Auth issuer, dynamic issuer-derived JWKS retrieval, and no HS256 secret or static-JWKS override.
 
-The backend still uses local SQLite for authenticated campaign history; Vercel's serverless filesystem is not durable. Do not expose private history, approval, export, or live-generation API routes until a Supabase persistence adapter, the reviewed schema/RLS/storage migration, and post-migration acceptance are complete. Never put a service-role or secret key in `NEXT_PUBLIC_*`. Live generation remains disabled.
+The public Pages deployment uses only the dependency-free `public-demo/` folder. In Cloudflare Pages, connect this repository, leave the project root at the repository root, choose no framework preset, leave the build command blank, and set the build output directory to `public-demo`. The site root serves the demo directly; its only data request is a same-origin GET of `campaign.json`. No environment variables, backend, private API routes, or authentication modules are part of this deployment.
 
-No deployment URL is provided. No public deployment, hosted migration, or new live generation is part of this release candidate.
+The backend still uses local SQLite for authenticated campaign history and is not deployed. Do not expose private history, approval, export, or live-generation API routes until a Supabase persistence adapter, the reviewed schema/RLS/storage migration, and post-migration acceptance are complete. Never put a service-role or secret key in `NEXT_PUBLIC_*`. Live generation remains disabled. Do not add a paid plan, add-on, or custom domain for the public demo.
 
 ## Release status
 
-This is an unpushed, sanitized source snapshot with no prior Git history. Coordination notes, local paths, provider account identifiers, accepted campaign evidence, and private artifacts are excluded. Review the submission form requirements, select a repository license, and obtain separate owner authorization before creating or publishing a GitHub repository.
+The public repository begins from an isolated sanitized root commit, with no private development history. Coordination notes, local paths, provider account identifiers, accepted campaign evidence, and private artifacts are excluded. No `LICENSE` file is included; the owner must choose a license before describing the project as open source.

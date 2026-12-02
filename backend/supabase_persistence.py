@@ -368,6 +368,9 @@ class SupabaseCampaignRepository:
             if execution and execution.get('status') in ('failed', 'result_read_uncertain'):
                 state = execution['status']
             logs = [item.get('payload', {}) for item in messages]
+            handoff_logs = [item for item in logs if not (
+                isinstance(item, dict) and str(item.get('kind', '')).startswith('quality_review_'))]
+            quality_review = self._quality_review_from_messages(messages)
             alignment_resolved = workflow.get('alignment_resolved', True)
             # Live attempts are first inserted with a pre-generation workflow
             # placeholder. The final feedback handoff carries the computed
@@ -385,7 +388,7 @@ class SupabaseCampaignRepository:
                 'communication_provider': workflow.get('communication_provider'),
                 'created_at': row.get('created_at'),
                 'brief': request,
-                'revision_count': workflow.get('revision_count', max(0, len(logs) // 2 - 1)),
+                'revision_count': workflow.get('revision_count', max(0, len(handoff_logs) // 2 - 1)),
                 'alignment_resolved': alignment_resolved,
                 'visual_concept': row.get('visual_concept'),
                 'copy': row.get('copy_content'),
@@ -398,11 +401,135 @@ class SupabaseCampaignRepository:
                 },
                 'generation_state': state,
             }
+            if quality_review is not None:
+                result['quality_review'] = quality_review
             if approvals:
                 result['reviewed_at'] = approvals[-1].get('decided_at')
             return result
         except (KeyError, TypeError):
             raise SupabasePersistenceError('Stored campaign row failed validation') from None
+
+    @staticmethod
+    def _quality_review_from_messages(messages):
+        outcomes = {}
+        latest_review_id = None
+        for message in sorted(messages or [], key=lambda item: item.get('sequence', 0)):
+            payload = message.get('payload')
+            if not isinstance(payload, dict) or not str(payload.get('kind', '')).startswith('quality_review_'):
+                continue
+            review_id = payload.get('review_id')
+            if not isinstance(review_id, str):
+                continue
+            if payload.get('kind') == 'quality_review_started':
+                latest_review_id = review_id
+                outcomes[review_id] = {'status': 'in_progress', 'review_id': review_id,
+                                       'timestamp': payload.get('timestamp')}
+            elif payload.get('kind') == 'quality_review_completed':
+                latest_review_id = review_id
+                outcomes[review_id] = {key: payload.get(key) for key in
+                    ('status', 'review_id', 'provider', 'model', 'sdk_version', 'feedback',
+                     'query_invocations', 'tool_invocations', 'timestamp')}
+            elif payload.get('kind') == 'quality_review_failed':
+                latest_review_id = review_id
+                outcomes[review_id] = {key: payload.get(key) for key in
+                    ('status', 'review_id', 'error_category', 'timestamp')}
+        return outcomes.get(latest_review_id) if latest_review_id else None
+
+    def _campaign_row_for_quality_review(self, principal, campaign_id):
+        owner_id = self._owner(principal)
+        campaign_id = self._uuid(campaign_id, 'campaign ID')
+        row = self._one(self._request('GET', 'campaigns', role='user', principal=principal,
+            params=[('select', self._CAMPAIGN_SELECT), ('id', f'eq.{campaign_id}'),
+                    ('owner_id', f'eq.{owner_id}'), ('limit', '1')]))
+        return row
+
+    def _append_quality_review_message(self, principal, campaign_id, row, payload, message_type):
+        owner_id = self._owner(principal)
+        messages = row.get('agent_messages') or []
+        sequence = max((item.get('sequence', 0) for item in messages
+                        if isinstance(item, dict) and type(item.get('sequence')) is int), default=0) + 1
+        message = {'campaign_id': self._uuid(campaign_id, 'campaign ID'), 'owner_id': owner_id,
+                   'sequence': sequence, 'sender': 'AdaL Copy Quality Reviewer',
+                   'recipient': 'human reviewer', 'message_type': message_type,
+                   'payload': payload}
+        try:
+            response = self._request('POST', 'agent_messages', body=message, prefer='return=minimal')
+        except SupabasePersistenceError as exc:
+            # A unique-sequence race means another request reserved the next
+            # message position first. No inference starts unless reservation
+            # persistence succeeds.
+            if exc.upstream_status == 409:
+                raise ValueError('Campaign review changed concurrently') from None
+            raise
+        if not 200 <= response.status < 300:
+            raise SupabasePersistenceError('Supabase did not confirm reviewer message persistence',
+                                           resource='agent_messages')
+
+    def begin_quality_review(self, principal: AuthenticatedPrincipal, campaign_id: str, review_id: str):
+        owner_id = self._owner(principal)
+        review_id = self._uuid(review_id, 'review ID')
+        row = self._campaign_row_for_quality_review(principal, campaign_id)
+        if not row:
+            return None
+        campaign = self._campaign_json(row)
+        if row.get('status') != 'pending_human_approval' or campaign.get('generation_state') != 'complete':
+            raise ValueError('Campaign is not awaiting human review')
+        matching_messages = [item for item in row.get('agent_messages') or []
+                             if isinstance(item.get('payload'), dict)
+                             and item['payload'].get('review_id') == review_id]
+        same_request = self._quality_review_from_messages(matching_messages)
+        if same_request:
+            campaign['quality_review'] = same_request
+            return {'campaign': campaign, 'started': False}
+        previous = self._quality_review_from_messages(row.get('agent_messages') or [])
+        if previous and previous.get('status') == 'in_progress':
+            raise ValueError('A prior AdaL review has no recorded outcome')
+        event = {'kind': 'quality_review_started', 'review_id': review_id,
+                 'sender': 'AdaL Copy Quality Reviewer', 'recipient': 'human reviewer',
+                 'timestamp': datetime.now(timezone.utc).isoformat()}
+        self._append_quality_review_message(principal, campaign_id, row, event,
+                                            'quality_review_started')
+        return {'campaign': {**campaign, 'quality_review': {'status': 'in_progress', 'review_id': review_id}},
+                'started': True}
+
+    def finish_quality_review(self, principal: AuthenticatedPrincipal, campaign_id: str,
+                              review_id: str, outcome: dict):
+        self._owner(principal)
+        campaign_id = self._uuid(campaign_id, 'campaign ID')
+        review_id = self._uuid(review_id, 'review ID')
+        if not isinstance(outcome, dict) or outcome.get('status') not in ('completed', 'failed'):
+            raise ValueError('AdaL review outcome is invalid')
+        row = self._campaign_row_for_quality_review(principal, campaign_id)
+        if not row:
+            return None
+        review_state = self._quality_review_from_messages(row.get('agent_messages') or [])
+        if not review_state or review_state.get('review_id') != review_id or review_state.get('status') != 'in_progress':
+            raise ValueError('AdaL review reservation was not found')
+        timestamp = datetime.now(timezone.utc).isoformat()
+        if outcome['status'] == 'completed':
+            feedback = outcome.get('feedback')
+            if (not isinstance(feedback, str) or not feedback.strip() or len(feedback) > 4000
+                    or outcome.get('query_invocations') != 1 or outcome.get('tool_invocations') != 0):
+                raise ValueError('AdaL review feedback is invalid')
+            payload = {'kind': 'quality_review_completed', 'status': 'completed',
+                       'sender': 'AdaL Copy Quality Reviewer', 'recipient': 'human reviewer',
+                       'review_id': review_id, 'provider': 'adal_sdk',
+                       'model': outcome.get('model'), 'sdk_version': outcome.get('sdk_version'),
+                       'feedback': feedback, 'query_invocations': 1, 'tool_invocations': 0,
+                       'timestamp': timestamp}
+            message_type = 'quality_review_completed'
+        else:
+            category = outcome.get('error_category')
+            if category not in ('authentication', 'configuration', 'runtime_unavailable', 'timeout',
+                                'provider_failed', 'malformed_response', 'tool_invocation',
+                                'execution_failed', 'persistence_failed'):
+                category = 'execution_failed'
+            payload = {'kind': 'quality_review_failed', 'status': 'failed',
+                       'sender': 'AdaL Copy Quality Reviewer', 'recipient': 'human reviewer',
+                       'review_id': review_id, 'error_category': category, 'timestamp': timestamp}
+            message_type = 'quality_review_failed'
+        self._append_quality_review_message(principal, campaign_id, row, payload, message_type)
+        return self.get_campaign(principal, campaign_id)
 
     def _execution_for_campaign(self, principal, campaign_ids: list[str]) -> dict[str, dict]:
         if not campaign_ids:

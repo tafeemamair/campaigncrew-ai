@@ -18,12 +18,15 @@ The Supabase migration under [`supabase/migrations/`](supabase/migrations/) defi
 
 Live BAND/Lyzr generation is disabled by default. The application requires both live flags to be explicitly enabled and accepted before it will expose that operation. The public static demonstration does not include the authenticated dashboard or live-generation route.
 
+The authenticated application includes an optional AdaL quality reviewer for advisory feedback on a saved draft. It requires owner authentication, both reviewer gates, and an explicit review confirmation. The reviewer is bounded to one query, zero retries and zero tool calls; it does not approve or publish a campaign. Both reviewer gates default to `0`.
+
 ## Evidence and sponsor disclosure
 
 - **BAND + Lyzr:** one owner-accepted live CRC campaign completed with two Lyzr calls, eight BAND requests and zero revisions. It was approved and exported. The historical execution and private artifact are not included in this public release.
+- **Hosted Supabase runtime and private artifact export:** owner-verified. Synthetic hosted acceptance used clearly identified synthetic campaigns and is distinct from live provider inference.
 - **Synthetic hosted acceptance:** authenticated HTTP, owner isolation, private Storage, budget reservation, approval and export were exercised with clearly identified synthetic campaigns. This is distinct from live provider inference.
 - **Collaboration persistence correction:** two generated handoffs and alignment outcome are now stored for future live runs. The change to persist future handoffs and alignment passed 110 offline regression tests and a frontend production build. The published CI suite subsequently ran 111 tests with no skips or failures and passed the frontend production build. The correction has not been backfilled into the accepted historical campaign or independently retested against the hosted database.
-- **AdaL:** an owner-confirmed text-only interaction in AdaL Desktop is not a CampaignCrew integration.
+- **AdaL:** standalone SDK inference was owner-verified in Phase 1G.4E with SDK 0.3.0, CLI 1.11.17 and model `chatgpt_web-gpt-6-sol`; it completed in 12.782 seconds. The AdaL reviewer is implemented and regression-tested, but application-level reviewer execution remains incomplete because owner authentication was rejected before a review request. No reviewer request or application-level AdaL inference was dispatched.
 - **Finch and Agent37:** CampaignCrew runtime integrations are unverified.
 
 See [`docs/sponsors.md`](docs/sponsors.md), [`docs/architecture/CC-ADR-001.md`](docs/architecture/CC-ADR-001.md), [`docs/submission/evidence.md`](docs/submission/evidence.md), and [`docs/submission/readiness.md`](docs/submission/readiness.md) for scope and evidence boundaries.
@@ -34,12 +37,12 @@ See [`docs/setup.md`](docs/setup.md) for the isolated setup. Live generation rem
 
 ## Verification record
 
-The sanitized release passed **111/111 tests** locally with the documented web dependencies installed. GitHub Actions run [#46716735427](https://github.com/tafeemamair/campaigncrew-ai/actions/runs/46716735427) also ran 111 backend tests with zero skips or failures and passed the Next.js production build. CI used fixture-only settings, both live-generation flags set to `0`, and received no sponsor credentials or production service keys. Docker images and containers have not been built or run. These checks do not constitute a hosted retest of the collaboration correction or a deployment of the authenticated application.
+The Phase 1G.6 sanitized candidate passed **130/130 regression tests** locally with zero skips, failures or errors, and the Next.js production build passed. The published earlier release was independently checked by GitHub Actions run [#46716735427](https://github.com/tafeemamair/campaigncrew-ai/actions/runs/46716735427), which ran 111 backend tests and passed the frontend production build. The Phase 1G.6 results do not establish AdaL application-level inference or a new hosted application test. Docker images and containers have not been built or run.
 
 The deployed fixture demo's observed browser session recorded five same-origin requests, including the fixture fetch, and no external API or sponsor request. See [`docs/submission/public-demo-network-check.md`](docs/submission/public-demo-network-check.md) for its scope.
 
 ## Release status
 
-This sanitized source release is published at [d781c1727d0e0707e3a88a522d27ef6ce36b006e](https://github.com/tafeemamair/campaigncrew-ai/commit/d781c1727d0e0707e3a88a522d27ef6ce36b006e), as a normal descendant of the earlier public release. The independent Cloudflare Pages site remains the static fixture demo; the authenticated application is not deployed there. The repository excludes private development history, environment values, personal project and campaign identifiers, logs, database files, downloaded artifacts and generated dependencies. The published commit sequence is recorded in [`docs/submission/release-plan.md`](docs/submission/release-plan.md).
+This Phase 1G.6 sanitized source release is published on public `main` as a normal descendant of `bd1fbc7eaa8e112c79e62f38d753063b4d89f803`. The independent Cloudflare Pages site remains the static fixture demo; the authenticated application is not deployed there. Private development history, environment values, personal project and campaign identifiers, logs, database files, downloaded artifacts and generated dependencies are excluded. AdaL application-level reviewer execution, Finch runtime and Agent37 runtime remain unverified.
 
 No `LICENSE` file is included. The owner must choose a license before describing the repository as open source.

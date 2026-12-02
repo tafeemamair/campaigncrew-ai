@@ -15,10 +15,12 @@ The campaign workflow passes a validated Visual concept to Copy and returns Copy
 
 Campaign approval is an explicit human action. Export is available only for an approved campaign and is stored in a private bucket with owner-scoped metadata and digest verification.
 
+The optional AdaL quality reviewer accepts only an explicitly confirmed, owner-authenticated review request. It runs locally through the AdaL SDK in an isolated subprocess, with at most one query, no retries and no tools. Feedback is advisory and leaves campaign content and approval unchanged. Its two independent gates default to disabled. Standalone SDK inference is verified; the CampaignCrew application-level reviewer execution remains unverified because the owner-authentication preflight rejected the token before any reviewer request.
+
 ## Isolation and execution bounds
 
 Campaigns, messages, execution authorizations, requests, approvals and artifacts are owner-associated. RLS limits authenticated reads to the owner. The service role is restricted to the backend. Live execution has persistent limits of two Lyzr calls, eight BAND requests and zero revision calls per authorized campaign. It remains disabled unless both the live and accepted-gates flags are set.
 
 ## Evidence limits
 
-Fixture mode and offline tests are not live provider evidence. Synthetic hosted acceptance is not sponsor inference. One controlled owner-accepted BAND/Lyzr campaign provides live evidence for those two integrations only. AdaL, Finch and Agent37 are not claimed as programmatic CampaignCrew integrations. The independent static Pages demo is not a deployment of the authenticated application.
+Fixture mode and offline tests are not live provider evidence. Synthetic hosted acceptance is not sponsor inference. One controlled owner-accepted BAND/Lyzr campaign provides live evidence for those two integrations only. AdaL standalone SDK inference does not establish application-level reviewer execution. Finch and Agent37 are not claimed as programmatic CampaignCrew integrations. The independent static Pages demo is not a deployment of the authenticated application.

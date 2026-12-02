@@ -1,17 +1,26 @@
 # Frontend
 
-The Next.js App Router dashboard supports authenticated owner-scoped campaign history, creative previews, copy feedback, collaboration handoffs, human approval and approved-only export. Supabase publishable URL/key values are public browser configuration; access tokens remain in page memory. The service-role key is used only by the backend.
+The Next.js dashboard supports authenticated, owner-scoped campaign history, creative previews, copy feedback, message details, the content calendar, human approval and approved-only export. It uses Supabase Auth for sign-in and sends the short-lived user token to the local FastAPI backend. The service-role key is never sent to the browser.
 
-The public Cloudflare Pages demonstration is the independent static fixture under `../public-demo/`. It is not this dashboard and does not call the backend or sponsors.
+## Local setup
 
-## Local run
+Use Node.js 20.9 or newer. In `frontend/`, install dependencies from the committed lockfile and start the development server:
 
-Install the lockfile with `npm ci`, configure `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `CAMPAIGN_API_ORIGIN=http://127.0.0.1:8001` in ignored `.env.local`, then run `npm run dev`. The loopback FastAPI backend is configured separately; keep both live-generation flags at `0`.
+```powershell
+npm ci
+npm run dev
+```
 
-## Optional container run
+Configure these values in an ignored `.env.local`; use only the publishable key in frontend configuration:
 
-The repository-root Compose file builds this frontend and the backend locally. It passes only the Supabase URL and publishable key to the frontend build. The backend service receives server configuration from the ignored root `.env`; the service-role key and provider credentials are never copied into the frontend build context. Compose publishes both services on loopback and overrides both live-generation flags to `0`.
+```dotenv
+CAMPAIGN_API_ORIGIN=http://127.0.0.1:8001
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+```
 
-## Evidence boundaries
+Follow [`../docs/setup.md`](../docs/setup.md) for backend setup and secret handling.
 
-The historical live CRC campaign was approved and exported, but its identifiers, content and artifact are not in this source release. Synthetic hosted acceptance is separate from live provider execution. The latest collaboration persistence correction remains offline-verified and has not received a hosted retest.
+The static site in [`../public-demo/`](../public-demo/) is a separate deterministic fixture and does not use this dashboard or make sponsor requests.
+
+Live BAND/Lyzr generation remains disabled by default and requires both explicit server-side flags and configured persistence. The optional AdaL reviewer is advisory and disabled by default. Standalone AdaL SDK inference is verified; application-level reviewer execution remains incomplete because owner authentication was rejected before any reviewer request was sent. Finch and Agent37 runtime integrations are unverified.

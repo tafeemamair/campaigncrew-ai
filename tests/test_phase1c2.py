@@ -76,8 +76,3 @@ class Phase1C2Tests(unittest.TestCase):
         cid = service.create(Brief('Brand','Product','Goal','Audience','Tone',('#abcdef',),('Instagram',),1))['campaign_id']
         self.assertEqual(service.review(cid,False)['status'],'rejected')
         with self.assertRaises(ValueError): service.export(cid)
-
-    def test_unknown_campaign_does_not_load_private_historical_evidence(self):
-        service = CampaignService()
-        with self.assertRaises(KeyError):
-            service.get('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')

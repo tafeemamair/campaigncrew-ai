@@ -2,7 +2,11 @@
 
 ## Final candidate result
 
-The sanitized replacement candidate ran 111 tests in the existing `.venv-web` environment: **111 passed, 0 skipped, 0 failed, 0 errors**. This environment includes the web dependencies declared by `requirements-web.txt`. It confirms the API-route, authentication, private export, and image-rendering tests executed.
+The earlier public candidate ran 111 tests in `.venv-web`: **111 passed, 0 skipped, 0 failed, 0 errors**. The Phase 1G.6 sanitized candidate is verified separately below. The environment includes the web dependencies declared by `requirements-web.txt` and executes API, authentication, export and rendering tests.
+
+## Phase 1G.6 sanitized candidate
+
+The exact candidate based on public HEAD `bd1fbc7eaa8e112c79e62f38d753063b4d89f803` passed **130 tests, 0 skipped, 0 failed, 0 errors** in the isolated `.venv-web` environment. The Next.js production build also passed. These are local candidate checks; they do not establish a new hosted application test or AdaL reviewer inference. The candidate keeps AdaL review and live generation disabled by default and does not change any file in `public-demo/`.
 
 The earlier 14 skips came from an initial run using the global Python 3.14 interpreter, which did not have FastAPI, httpx, or Pillow installed. The test suite's optional-dependency guards skipped the following cases:
 

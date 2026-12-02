@@ -14,8 +14,8 @@ from .workflow import run_campaign
 from .sponsor_http import ProviderError
 from .finch_runtime import FinchResearchExecution
 
-RESULT=Path('artifacts/campaign-events.jsonl')
-DRAFT=Path('artifacts/campaign-draft.json')
+RESULT=Path('artifacts/integrated-campaign.jsonl')
+DRAFT=Path('artifacts/integrated-campaign-draft.json')
 DEADLINE=60
 LYZR_BUDGET=2
 BAND_BUDGET=8

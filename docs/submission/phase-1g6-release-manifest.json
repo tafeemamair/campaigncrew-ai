@@ -1,0 +1,169 @@
+{
+  "schema": "campaigncrew-release-manifest/v1",
+  "phase": "1G.6",
+  "repository": "tafeemamair/campaigncrew-ai",
+  "base": {
+    "branch": "main",
+    "commit": "bd1fbc7eaa8e112c79e62f38d753063b4d89f803"
+  },
+  "scope": "Sanitized AdaL quality reviewer application release, applicable regression coverage and submission documentation.",
+  "changed_files": [
+    {
+      "path": ".env.example",
+      "change": "modified",
+      "sha256": "2643e4fdb4e88666ef309f3229cd4ee6ef002af82e5aa4bd5d91767e7d7814df"
+    },
+    {
+      "path": "README.md",
+      "change": "modified",
+      "sha256": "ba4c3002957d5415d3b26cb617cc51694ac0b06142aa1a20d38cf18dd6fa37a5"
+    },
+    {
+      "path": "backend/adal_quality.py",
+      "change": "added",
+      "sha256": "ef09855d3d6840b67b330d784391a09d31412adc8d8f3b56392dfcc1491ea9f2"
+    },
+    {
+      "path": "backend/adal_quality_runner.py",
+      "change": "added",
+      "sha256": "d63fd46627bed5b9a73399f770c95fea1afdfe3b70bd33bf38282a5b0317fe85"
+    },
+    {
+      "path": "backend/api.py",
+      "change": "modified",
+      "sha256": "da1a49beacad0f64ae43677438638d44496b69670aba28c7199f00121a96c207"
+    },
+    {
+      "path": "backend/campaign_service.py",
+      "change": "modified",
+      "sha256": "eca68f7a1f04acf80f9947a9d7f9ce32e1b1ab372c5bbce9a96b17a7be0da8fa"
+    },
+    {
+      "path": "backend/integrated_smoke.py",
+      "change": "modified",
+      "sha256": "d8bac7fdd8c9d844c5ad24ecc4540727ab6a8a591fea0adf4d46efcd5921a9ef"
+    },
+    {
+      "path": "backend/persistence.py",
+      "change": "modified",
+      "sha256": "c72ffcf9518cfc67cc59c703d2476f5a9326d03bfa1c3123142dfc45a2fd1729"
+    },
+    {
+      "path": "backend/supabase_persistence.py",
+      "change": "modified",
+      "sha256": "9ecc73dce850df98590db4dd7e7ad621ab3d2d893e7f85f0a053f32220aff793"
+    },
+    {
+      "path": "docs/architecture/CC-ADR-001.md",
+      "change": "modified",
+      "sha256": "ac2178339dcc6f7947c7dc053ba1372d145703ff91da3ae5f780e25844e77c14"
+    },
+    {
+      "path": "docs/setup.md",
+      "change": "modified",
+      "sha256": "2758031c49e79c2e3b0c4e1bcb3b0e3d1e6d951676d0f9d79df498c4b44f9bbe"
+    },
+    {
+      "path": "docs/sponsors.md",
+      "change": "modified",
+      "sha256": "0b333bf24fd62af2026fa4bb65d6236b9dc8e0a101a93621a8dd25504d78bcfc"
+    },
+    {
+      "path": "docs/submission/evidence.md",
+      "change": "modified",
+      "sha256": "ff92409457343c82af166b9d2fc05090750862b914362b68d36b8ac5252dcfa2"
+    },
+    {
+      "path": "docs/submission/readiness.md",
+      "change": "modified",
+      "sha256": "243e48be94a8d26d15d85b43baeac737cc7c58a193bb89e6612c503cf99dec44"
+    },
+    {
+      "path": "docs/submission/test-environment.md",
+      "change": "modified",
+      "sha256": "c1b47d02294d11ff85488dc58072c2e00833f0c889cf37b8282afe83447a8765"
+    },
+    {
+      "path": "frontend/README.md",
+      "change": "modified",
+      "sha256": "d65cc5e6df1af64b44664ccf1f89b85d1e7997c0c7251240c8f9dff51186fa7a"
+    },
+    {
+      "path": "frontend/app/page.jsx",
+      "change": "modified",
+      "sha256": "afd930019014af797b875b2f7d1d3f61d3f88a9d16d1c0f99d7b197be0a2ba16"
+    },
+    {
+      "path": "tests/test_adal_quality_review.py",
+      "change": "added",
+      "sha256": "97a1f1afc90e4d4126f9928f0442de55ca9689459ef8c3de21f1fd55db2287d2"
+    },
+    {
+      "path": "tests/test_phase1c2.py",
+      "change": "modified",
+      "sha256": "85cdecdcfea8257cd5531fb7b0d9588ee9303a29f4c84b2513b523d4d42e55a5"
+    }
+  ],
+  "preserved_public_demo": [
+    {
+      "path": "public-demo/_headers",
+      "git_blob_sha": "3351b7f172e4903b3a1b0ba89995f0cff3b67b12",
+      "sha256": "ba2e434ac6ca2ac142e75d6d60d7461d948159dbcfd753a3e81d7657eebb574e"
+    },
+    {
+      "path": "public-demo/app.js",
+      "git_blob_sha": "6294d570dc886d7daa1f52b1f57eea2003a0d402",
+      "sha256": "ac18c5b33cc9d2eeee37c3e2c1f0361784907e4657376b8790d62daa9656f0be"
+    },
+    {
+      "path": "public-demo/campaign.json",
+      "git_blob_sha": "78376c1b861e758e9eaee36cae74672c92efa38b",
+      "sha256": "e608779fe3899003649edef8551c0f577161a983381ee65d05c9496a3f649216"
+    },
+    {
+      "path": "public-demo/index.html",
+      "git_blob_sha": "45bcb6e81d767efcb81bba621a24e5ec63f9cd75",
+      "sha256": "384478f98f61c50a93bd1e6c13654fc0f423fe96715fed4288fc623be70cc0a2"
+    },
+    {
+      "path": "public-demo/styles.css",
+      "git_blob_sha": "64e7a4853099d00fa18ff803af5dbb66712af268",
+      "sha256": "2f4a28e8b8e77f20af2a891bcb4896fbe7488dd28a1c39e87fd6f0047c7077eb"
+    }
+  ],
+  "verification": {
+    "regression_suite": {
+      "result": "passed",
+      "tests": 130,
+      "skipped": 0,
+      "failed": 0,
+      "errors": 0
+    },
+    "frontend_production_build": "passed",
+    "github_actions": "pending post-publication inspection"
+  },
+  "security_audit": {
+    "credential_and_token_pattern_scan": "no credential-shaped values found",
+    "personal_paths": "none found; owner-specific launchers and coordination records excluded",
+    "private_evidence_and_artifacts": "excluded (no logs, database files, private campaign identifiers or acceptance artifacts; test-only synthetic IDs remain)",
+    "default_gates": {
+      "adal_review_enabled": "0",
+      "adal_review_owner_authorized": "0",
+      "live_generation_enabled": "0",
+      "live_gates_accepted": "0"
+    },
+    "public_demo_files_changed": false,
+    "manifest_hashes_cover_changed_files_only": false,
+    "manifest_hashing": "SHA-256 hashes cover every listed changed file, the unchanged AdaL dependency inputs, and all five preserved public-demo files; the manifest does not hash itself."
+  },
+  "included_dependency_files": [
+    {
+      "path": "requirements-adal.in",
+      "sha256": "3d5ca985a7a02994ce52e391413881323735c9c998de557e8e7a9c6b9828c53d"
+    },
+    {
+      "path": "requirements-adal.lock",
+      "sha256": "006b57f0c78be77fde860f4545401aa923d99bcb10ccd26c465c029b7b951232"
+    }
+  ]
+}

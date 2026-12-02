@@ -28,8 +28,16 @@ The sanitized release is published at [d781c1727d0e0707e3a88a522d27ef6ce36b006e]
 
 The independent Cloudflare Pages site is owner-accepted as publicly accessible and renders a deterministic seven-day fixture with copy/visual handoff disclosure. A browser Network inspection of a reload and fixture run recorded five same-origin requests and no external API, auth, sponsor or model request. See [`public-demo-network-check.md`](public-demo-network-check.md) for the exact observed scope. It does not use the authenticated application.
 
+## AdaL evidence boundary
+
+Phase 1G.4E verified standalone AdaL SDK inference using SDK 0.3.0, CLI 1.11.17 and model `chatgpt_web-gpt-6-sol`. The successful inference took 12.782 seconds and a 173-character response was captured. This establishes standalone SDK inference only.
+
+The AdaL Quality Reviewer implementation and its regression tests are included in this release. The Phase 1G.5C owner harness received HTTP 401 at the authenticated reviewer-status preflight. It stopped before creating a fixture campaign; `review_request_attempted` remained false. No AdaL reviewer request or application-level inference was dispatched. Therefore application-level AdaL reviewer execution remains incomplete and is not claimed here.
+
 ## Other sponsor evidence
 
-- AdaL: owner-confirmed text-only interaction in AdaL Desktop; no programmatic CampaignCrew integration.
+- BAND and Lyzr: owner-accepted application-level live campaign evidence, limited to those two integrations.
 - Finch: CampaignCrew runtime integration unverified.
 - Agent37: CampaignCrew runtime integration unverified.
+
+The final Phase 1G.6 candidate passed 130 regression tests with zero skips, failures or errors and passed the frontend production build. This is local verification; it is not a new hosted runtime test.

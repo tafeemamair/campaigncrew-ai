@@ -8,10 +8,11 @@ CampaignCrew is a human-reviewed Visual + Copy agent workflow for marketing camp
 
 - **Actual live provider evidence:** One owner-accepted CRC campaign used Lyzr and BAND, with two Lyzr calls, eight BAND operations, zero revisions, approval and export. Alignment feedback remained unresolved. This proves these two integrations only.
 - **Synthetic hosted acceptance:** Isolated accounts and synthetic campaigns verified authenticated HTTP access, owner separation, private Storage, budget reservation, persistence, approval and approved-only export. These tests did not call sponsors.
-- **Offline correction evidence:** The collaboration-persistence correction passed 110/110 offline tests and a frontend production build. GitHub Actions run [#46716735427](https://github.com/tafeemamair/campaigncrew-ai/actions/runs/46716735427) later ran the complete 111-test suite with zero skips or failures and passed the frontend production build. Neither result claims a hosted retest of the collaboration correction.
+- **Offline verification:** The Phase 1G.6 candidate passed 130 regression tests with zero skips, failures or errors and passed the Next.js production build. This does not claim a hosted application retest.
+- **AdaL:** Standalone SDK inference is verified. The reviewer implementation is included, but application-level reviewer execution remains incomplete: owner authentication returned HTTP 401 before any reviewer request or inference.
 - **Static demonstration evidence:** Owner browser evidence confirms public access and deterministic fixture rendering. The observed Chrome Network session recorded five same-origin requests, including the fixture fetch, and no external API or provider calls; the scope is documented in `public-demo-network-check.md`.
 - **Unverified containers:** Dockerfiles and Compose are published, but no image or container runtime verification has been performed.
-- **Unverified integrations:** AdaL, Finch and Agent37 do not have accepted programmatic CampaignCrew integration evidence. AdaL evidence is limited to a text-only interaction in AdaL Desktop.
+- **Unverified integrations:** Finch and Agent37 do not have accepted CampaignCrew runtime evidence. AdaL application-level reviewer execution remains unverified.
 
 ## Remaining readiness items
 
@@ -20,4 +21,4 @@ CampaignCrew is a human-reviewed Visual + Copy agent workflow for marketing camp
 3. Perform a bounded hosted verification of the collaboration persistence correction before describing it as hosted-verified. Do not repeat historical campaign checks or provider calls.
 4. Keep live generation disabled in ordinary demonstrations. A further sponsor call requires separate owner authorization.
 
-GitHub Actions configuration and execution are verified for the published release. CI used fixture-only settings, no sponsor credentials or production service keys, and both live-generation flags set to `0`.
+The existing GitHub Actions run [#46716735427](https://github.com/tafeemamair/campaigncrew-ai/actions/runs/46716735427) verified the earlier public release. Phase 1G.6 local verification used the isolated sanitized candidate; post-publication CI results are recorded after they complete.

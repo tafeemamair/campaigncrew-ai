@@ -14,6 +14,7 @@ from uuid import UUID, uuid4
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt
 
+from .adal_quality import AdaLQualityReviewer, AdaLReviewError, reviewer_gates_enabled
 from .agents import FixtureExecution
 from .auth import (AuthenticationConfigurationError, AuthenticationError,
                    SupabaseTokenVerifier)
@@ -66,6 +67,10 @@ class ReviewRequest(StrictRequest):
     approve: StrictBool
 
 
+class QualityReviewRequest(StrictRequest):
+    confirm_adal_review: StrictBool
+
+
 def authenticate_request(request: Request, authorization: str | None = Header(default=None)) -> AuthenticatedPrincipal:
     scheme, _, token = (authorization or '').partition(' ')
     if scheme.casefold() != 'bearer' or not token:
@@ -116,6 +121,7 @@ def create_app(*, repository: CampaignRepository | None = None,
         'CAMPAIGN_DB_PATH', Path('artifacts') / 'campaigncrew.sqlite3'))
     app.state.live_provider_factory = live_provider_factory
     app.state.demo_service = CampaignService()
+    app.state.quality_reviewer = None
 
     def repo() -> CampaignRepository:
         if app.state.repository is None:
@@ -152,6 +158,11 @@ def create_app(*, repository: CampaignRepository | None = None,
         except (TypeError, ValueError):
             return False
 
+    def quality_reviewer():
+        if app.state.quality_reviewer is None:
+            app.state.quality_reviewer = AdaLQualityReviewer()
+        return app.state.quality_reviewer
+
     @app.get('/health')
     def health():
         return {'status': 'ok', 'mode': 'local_fixture',
@@ -166,6 +177,84 @@ def create_app(*, repository: CampaignRepository | None = None,
                    and os.environ.get('CAMPAIGN_LIVE_GATES_ACCEPTED', '0') == '1'
                    and live_storage_ready())
         return {'enabled': enabled, 'limits': {'lyzr_calls': 2, 'band_requests': 8, 'revisions': 0}}
+
+    @app.get('/api/quality-review/status')
+    def quality_review_status(principal: AuthenticatedPrincipal = Depends(authenticate_request)):
+        # Readiness returns no paths, tokens, account data or credential contents.
+        return {'enabled': (reviewer_gates_enabled() and quality_reviewer().configured()),
+                'max_queries_per_execution': 1,
+                'retries': 0, 'model': 'chatgpt_web-gpt-6-sol',
+                'human_approval_required': True}
+
+    @app.post('/api/campaigns/{campaign_id}/quality-review')
+    def review_campaign_quality(campaign_id: str, request: QualityReviewRequest,
+                                idempotency_key: UUID = Header(alias='Idempotency-Key'),
+                                principal: AuthenticatedPrincipal = Depends(authenticate_request)):
+        if request.confirm_adal_review is not True:
+            raise HTTPException(400, 'Explicit AdaL reviewer confirmation is required')
+        reviewer = quality_reviewer()
+        repository = repo()
+        campaign = repository.get_campaign(principal, campaign_id)
+        if campaign is None:
+            raise HTTPException(404, 'Campaign not found')
+        if (campaign.get('status') != 'pending_human_approval'
+                or campaign.get('generation_state') not in (None, 'complete')):
+            raise HTTPException(409, 'Campaign must remain pending human review')
+        if not reviewer_gates_enabled() or not reviewer.configured():
+            raise HTTPException(503, 'AdaL quality review is disabled or unavailable')
+        review_id = str(idempotency_key)
+        try:
+            reserved = repository.begin_quality_review(principal, campaign_id, review_id)
+        except PermissionError:
+            raise HTTPException(404, 'Campaign not found') from None
+        except ValueError:
+            raise HTTPException(409, 'Campaign review is unavailable or already in progress') from None
+        except SupabasePersistenceError as exc:
+            logger.error('quality_review_reservation_failed resource=%s upstream_status=%s upstream_code=%s',
+                         exc.resource or 'agent_messages', exc.upstream_status or 'unavailable',
+                         exc.upstream_code or 'unavailable')
+            raise HTTPException(503, 'AdaL review could not be safely reserved; no review query was sent') from None
+        if reserved is None:
+            raise HTTPException(404, 'Campaign not found')
+        if reserved.get('started') is not True:
+            saved = reserved.get('campaign')
+            saved_review = saved.get('quality_review') if isinstance(saved, dict) else None
+            if isinstance(saved_review, dict) and saved_review.get('status') in ('completed', 'failed'):
+                return saved
+            raise HTTPException(409, 'The matching AdaL review request is unresolved; it was not retried')
+        try:
+            result = reviewer.review(campaign)
+        except AdaLReviewError as exc:
+            outcome = {'status': 'failed', 'error_category': exc.category}
+            try:
+                repository.finish_quality_review(principal, campaign_id, review_id, outcome)
+            except (ValueError, PermissionError, SupabasePersistenceError) as persist_exc:
+                if isinstance(persist_exc, SupabasePersistenceError):
+                    logger.error('quality_review_failure_record_failed resource=%s upstream_status=%s upstream_code=%s',
+                                 persist_exc.resource or 'agent_messages', persist_exc.upstream_status or 'unavailable',
+                                 persist_exc.upstream_code or 'unavailable')
+                raise HTTPException(503, 'AdaL review did not complete and its failure record could not be confirmed') from None
+            raise HTTPException(503, f'AdaL review did not complete ({exc.category}); campaign content and approval are unchanged') from None
+        except Exception:
+            # Do not expose subprocess output, prompt text, credentials or raw exception data.
+            logger.error('quality_review_execution_failed category=unexpected')
+            outcome = {'status': 'failed', 'error_category': 'execution_failed'}
+            try:
+                repository.finish_quality_review(principal, campaign_id, review_id, outcome)
+            except Exception:
+                raise HTTPException(503, 'AdaL review failed; no successful review result was recorded') from None
+            raise HTTPException(503, 'AdaL review failed; campaign content and approval are unchanged') from None
+        try:
+            completed = repository.finish_quality_review(principal, campaign_id, review_id, result)
+        except (ValueError, PermissionError, SupabasePersistenceError) as exc:
+            if isinstance(exc, SupabasePersistenceError):
+                logger.error('quality_review_result_persistence_failed resource=%s upstream_status=%s upstream_code=%s',
+                             exc.resource or 'agent_messages', exc.upstream_status or 'unavailable',
+                             exc.upstream_code or 'unavailable')
+            raise HTTPException(503, 'AdaL returned feedback, but persistence was not confirmed; review is not marked complete') from None
+        if completed is None:
+            raise HTTPException(503, 'AdaL returned feedback, but the campaign record is unavailable')
+        return completed
 
     @app.post('/api/demo/campaigns', status_code=201)
     def create_demo_campaign(request: CampaignRequest):

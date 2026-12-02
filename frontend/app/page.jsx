@@ -31,7 +31,11 @@ async function api(path, options, accessToken) {
   const headers = new Headers(options?.headers || {});
   headers.set('Authorization', `Bearer ${accessToken}`);
   const response = await fetch(path, { ...options, headers });
-  if (!response.ok) throw new Error(`Request failed (${response.status})`);
+  if (!response.ok) {
+    const error = new Error(`Request failed (${response.status})`);
+    error.status = response.status;
+    throw error;
+  }
   return response.json();
 }
 
@@ -54,7 +58,9 @@ export default function Dashboard() {
   const [selectedTemplate, setSelectedTemplate] = useState('analytics');
   const [liveEnabled, setLiveEnabled] = useState(false);
   const [liveConfirmed, setLiveConfirmed] = useState(false);
+  const [qualityReviewEnabled, setQualityReviewEnabled] = useState(false);
   const liveAttemptRef = useRef(null);
+  const qualityReviewAttemptRef = useRef(null);
 
   function updateSession(value) {
     sessionRef.current = value;
@@ -107,6 +113,7 @@ export default function Dashboard() {
     if (!session) {
       setLiveEnabled(false);
       setLiveConfirmed(false);
+      setQualityReviewEnabled(false);
       return undefined;
     }
     let active = true;
@@ -114,6 +121,10 @@ export default function Dashboard() {
       .then(accessToken => api('/api/live/status', {}, accessToken))
       .then(value => { if (active) setLiveEnabled(value.enabled === true); })
       .catch(() => { if (active) setLiveEnabled(false); });
+    getAccessToken()
+      .then(accessToken => api('/api/quality-review/status', {}, accessToken))
+      .then(value => { if (active) setQualityReviewEnabled(value.enabled === true); })
+      .catch(() => { if (active) setQualityReviewEnabled(false); });
     return () => { active = false; };
   }, [session]);
 
@@ -252,6 +263,31 @@ export default function Dashboard() {
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   }
 
+  async function reviewQuality() {
+    if (!qualityReviewEnabled || !campaign || campaign.status !== 'pending_human_approval' || busy) return;
+    if (!qualityReviewAttemptRef.current
+        || qualityReviewAttemptRef.current.campaignId !== campaign.campaign_id) {
+      qualityReviewAttemptRef.current = { campaignId: campaign.campaign_id, key: crypto.randomUUID() };
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const reviewed = await api(`/api/campaigns/${campaign.campaign_id}/quality-review`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json',
+          'Idempotency-Key': qualityReviewAttemptRef.current.key },
+        body: JSON.stringify({ confirm_adal_review: true }),
+      }, await getAccessToken());
+      qualityReviewAttemptRef.current = null;
+      setCampaign(reviewed);
+      setCampaignHistory(history => history.map(item => item.campaign_id === reviewed.campaign_id ? reviewed : item));
+    } catch (e) {
+      if (e.status && e.status !== 409) qualityReviewAttemptRef.current = null;
+      setError(e.status === 503
+        ? 'AdaL did not provide a completed review. Campaign content and human approval status are unchanged.'
+        : e.message);
+    } finally { setBusy(false); }
+  }
+
   async function download(graphic, format = 'png') {
     setBusy(true);
     setError('');
@@ -312,7 +348,7 @@ export default function Dashboard() {
           <article className="metric-card"><span>Campaign days</span><strong>{campaign?.strategy?.duration_days ?? '—'}</strong></article>
           <article className="metric-card"><span>Planned posts</span><strong>{campaign?.calendar?.length ?? '—'}</strong></article>
           <article className="metric-card"><span>Platforms</span><strong>{platforms.length || '—'}</strong><small>{platforms.join(' · ')}</small></article>
-          <article className="metric-card"><span>Agent handoffs</span><strong>{campaign?.logs?.length ?? '—'}</strong><small>{campaign?.revision_count ?? 0} revisions</small></article>
+          <article className="metric-card"><span>Agent handoffs</span><strong>{campaign?.logs?.filter(log => !String(log.kind || '').startsWith('quality_review_')).length ?? '—'}</strong><small>{campaign?.revision_count ?? 0} revisions</small></article>
         </div>
       </section>
 
@@ -394,6 +430,21 @@ export default function Dashboard() {
               <div className="caption-grid">{campaign.copy.captions.map((caption, index) => <article className="content-card" key={`${index}-${caption}`}><span className="eyebrow">CAPTION {String(index + 1).padStart(2, '0')}</span><p>{caption}</p></article>)}</div>
               <div className="tag-row">{campaign.copy.hashtags.map(tag => <span className="hashtag" key={tag}>{tag}</span>)}</div>
               {campaign.copy.feedback && <article className="feedback-card"><span className="eyebrow">AGENT FEEDBACK</span><p>Revision {campaign.copy.feedback.revise ? 'requested' : 'not required'}</p><p className="muted">{campaign.copy.feedback.headline}</p></article>}
+              <article className="feedback-card" aria-label="AdaL copy quality review">
+                <span className="eyebrow">OPTIONAL ADAL QUALITY REVIEW</span>
+                {campaign.quality_review?.status === 'completed' ? <>
+                  <p className="muted">Advisory feedback from {campaign.quality_review.model} · {new Date(campaign.quality_review.timestamp).toLocaleString()}</p>
+                  <pre className="message-payload" style={{ whiteSpace: 'pre-wrap' }}>{campaign.quality_review.feedback}</pre>
+                </> : campaign.quality_review?.status === 'failed' ? <p role="status">The reviewer did not complete ({campaign.quality_review.error_category}). Human review is still required.</p>
+                  : campaign.quality_review?.status === 'in_progress' ? <p role="status">A reviewer attempt has no recorded result. Do not repeat it automatically; continue with human review.</p>
+                    : <p className="muted">No AdaL quality review is recorded. Feedback is advisory and cannot change or approve campaign content.</p>}
+                {campaign.status === 'pending_human_approval' && <div className="actions">
+                  <button type="button" className="secondary" disabled={busy || !qualityReviewEnabled || campaign.quality_review?.status === 'in_progress'} onClick={reviewQuality}>
+                    {busy ? 'Working…' : 'Run AdaL quality review'}
+                  </button>
+                  {!qualityReviewEnabled && <small className="muted">Disabled by default. Requires separate server authorization.</small>}
+                </div>}
+              </article>
             </section>}
 
             {activeTab === 'calendar' && <section className="tab-content" aria-label="Content calendar">
@@ -406,7 +457,7 @@ export default function Dashboard() {
 
             {activeTab === 'collaboration' && <section className="tab-content" aria-label="Agent collaboration history">
               <div className="section-intro"><div><span className="eyebrow">AGENT ACTIVITY</span><h3>Creative handoff timeline</h3><p className="muted">Alignment {campaign.alignment_resolved ? 'resolved' : 'unresolved'} · {campaign.revision_count} revisions</p></div><span className="muted">{campaign.logs.length} messages</span></div>
-              <ol className="activity-timeline">{[...campaign.logs].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)).map(log => <li className="timeline-item" key={log.message_id}>
+              <ol className="activity-timeline">{[...campaign.logs].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)).map(log => <li className="timeline-item" key={log.message_id || `${log.review_id}-${log.kind}-${log.timestamp}`}>
                 <span className="timeline-marker" />
                 <article className="timeline-card"><div className="timeline-heading"><strong>{log.sender} <span>→</span> {log.recipient}</strong><time dateTime={log.timestamp}>{new Date(log.timestamp).toLocaleString()}</time></div><span className="activity-kind">{log.kind}</span>
                   <details><summary>Inspect message payload</summary><pre className="message-payload">{JSON.stringify(log.payload, null, 2)}</pre></details>

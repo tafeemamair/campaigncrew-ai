@@ -51,6 +51,12 @@ npm run dev
 
 The dashboard is available at `http://127.0.0.1:3000`. Sign in with an existing Auth account. Use deterministic fixture generation for a no-sponsor demonstration. Approval is required before export.
 
+## Optional AdaL quality reviewer
+
+The optional AdaL reviewer is a local, advisory feature. Its bounded runner uses the pinned SDK requirements in `requirements-adal.lock` and a separately configured AdaL CLI runtime. The reviewer is gated by `CAMPAIGN_ADAL_REVIEW_ENABLED` and `CAMPAIGN_ADAL_REVIEW_OWNER_AUTHORIZED`; both remain `0` in `.env.example`. Keep them disabled unless an owner explicitly authorizes a review. Each accepted review requires authenticated owner context and explicit confirmation, permits one query with zero retries and zero tool calls, and does not approve or publish the campaign.
+
+Standalone AdaL SDK inference has been verified, but application-level reviewer execution has not. The failed owner preflight received HTTP 401 before any reviewer request was sent. Do not treat the standalone SDK evidence as application-level integration evidence.
+
 ## Regression checks
 
 ```powershell

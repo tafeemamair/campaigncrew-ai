@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from contextlib import contextmanager
+from datetime import datetime, timezone
 import json
 import sqlite3
 import time
@@ -188,6 +189,102 @@ class CampaignRepository:
                 raise ValueError('Campaign decision raced with another request')
             db.execute('INSERT INTO approval_history(campaign_id,owner_id,actor_id,previous_status,new_status,decided_at) VALUES(?,?,?,?,?,?)',
                        (campaign_id, owner_id, owner_id, 'pending_human_approval', status, body['reviewed_at']))
+        return body
+
+    @staticmethod
+    def _review_event(body, review_id):
+        for entry in reversed(body.get('logs') or []):
+            if isinstance(entry, dict) and entry.get('review_id') == review_id:
+                return entry
+        return None
+
+    def begin_quality_review(self, principal: AuthenticatedPrincipal, campaign_id: str, review_id: str):
+        """Persist a review reservation before inference; owner and approval state stay unchanged."""
+        owner_id = self._principal(principal)
+        with self._db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute('SELECT body_json,status FROM campaigns WHERE campaign_id=? AND owner_id=?',
+                             (campaign_id, owner_id)).fetchone()
+            if not row:
+                return None
+            body = json.loads(row['body_json'])
+            if row['status'] != 'pending_human_approval' or body.get('generation_state') not in (None, 'complete'):
+                raise ValueError('Campaign is not awaiting human review')
+            same_request = [entry for entry in body.get('logs') or []
+                            if isinstance(entry, dict) and entry.get('review_id') == review_id]
+            if same_request:
+                latest_request_event = same_request[-1]
+                if latest_request_event.get('kind') in ('quality_review_completed', 'quality_review_failed'):
+                    body['quality_review'] = {key: latest_request_event[key] for key in
+                        ('status', 'review_id', 'provider', 'model', 'sdk_version', 'feedback',
+                         'query_invocations', 'tool_invocations', 'error_category', 'timestamp')
+                        if key in latest_request_event}
+                return {'campaign': body, 'started': False}
+            prior = next((entry for entry in reversed(body.get('logs') or [])
+                          if isinstance(entry, dict) and str(entry.get('kind', '')).startswith('quality_review_')),
+                         None)
+            if prior and prior.get('kind') == 'quality_review_started':
+                raise ValueError('A prior AdaL review has no recorded outcome')
+            if body.get('logs') is None:
+                body['logs'] = []
+            event = {'kind': 'quality_review_started', 'review_id': review_id,
+                     'sender': 'AdaL Copy Quality Reviewer', 'recipient': 'human reviewer',
+                     'timestamp': datetime.now(timezone.utc).isoformat()}
+            body['logs'].append(event)
+            body['quality_review'] = {'status': 'in_progress', 'review_id': review_id,
+                                      'timestamp': event['timestamp']}
+            changed = db.execute('UPDATE campaigns SET body_json=? WHERE campaign_id=? AND owner_id=? '
+                                 "AND status='pending_human_approval'",
+                                 (json.dumps(body, sort_keys=True, separators=(',', ':'), ensure_ascii=False),
+                                  campaign_id, owner_id)).rowcount
+            if changed != 1:
+                raise ValueError('Campaign review state changed concurrently')
+        return {'campaign': body, 'started': True}
+
+    def finish_quality_review(self, principal: AuthenticatedPrincipal, campaign_id: str,
+                              review_id: str, outcome: dict[str, Any]):
+        """Append reviewer outcome without approving or changing campaign content."""
+        owner_id = self._principal(principal)
+        if not isinstance(outcome, dict) or outcome.get('status') not in ('completed', 'failed'):
+            raise ValueError('AdaL review outcome is invalid')
+        with self._db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute('SELECT body_json FROM campaigns WHERE campaign_id=? AND owner_id=?',
+                             (campaign_id, owner_id)).fetchone()
+            if not row:
+                return None
+            body = json.loads(row['body_json'])
+            prior = self._review_event(body, review_id)
+            if not prior or prior.get('kind') != 'quality_review_started':
+                raise ValueError('AdaL review reservation was not found')
+            timestamp = datetime.now(timezone.utc).isoformat()
+            if outcome['status'] == 'completed':
+                feedback = outcome.get('feedback')
+                if (not isinstance(feedback, str) or not feedback.strip() or len(feedback) > 4000
+                        or outcome.get('query_invocations') != 1 or outcome.get('tool_invocations') != 0):
+                    raise ValueError('AdaL review feedback is invalid')
+                review = {'status': 'completed', 'review_id': review_id, 'provider': 'adal_sdk',
+                          'model': outcome.get('model'), 'sdk_version': outcome.get('sdk_version'),
+                          'feedback': feedback, 'query_invocations': 1, 'tool_invocations': 0,
+                          'timestamp': timestamp}
+                event = {'kind': 'quality_review_completed', **review,
+                         'sender': 'AdaL Copy Quality Reviewer', 'recipient': 'human reviewer'}
+                body['quality_review'] = review
+            else:
+                category = outcome.get('error_category')
+                if category not in ('authentication', 'configuration', 'runtime_unavailable', 'timeout',
+                                    'provider_failed', 'malformed_response', 'tool_invocation',
+                                    'execution_failed', 'persistence_failed'):
+                    category = 'execution_failed'
+                review = {'status': 'failed', 'review_id': review_id, 'error_category': category,
+                          'timestamp': timestamp}
+                event = {'kind': 'quality_review_failed', **review,
+                         'sender': 'AdaL Copy Quality Reviewer', 'recipient': 'human reviewer'}
+                body['quality_review'] = review
+            body.setdefault('logs', []).append(event)
+            db.execute('UPDATE campaigns SET body_json=? WHERE campaign_id=? AND owner_id=?',
+                       (json.dumps(body, sort_keys=True, separators=(',', ':'), ensure_ascii=False),
+                        campaign_id, owner_id))
         return body
 
     def approval_history(self, principal: AuthenticatedPrincipal, campaign_id: str):

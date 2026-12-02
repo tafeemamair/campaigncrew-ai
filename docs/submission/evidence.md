@@ -20,9 +20,13 @@ The sanitized release passed 111/111 regression tests in the existing `.venv-web
 
 Earlier accepted regression records remain distinct: the private development run and sanitized public-release candidate each recorded 82 passing tests; later persistence readiness recorded 91, the offline Supabase runtime adapter recorded 96, and the repository-contract correction recorded 107. The 111-test public CI result supersedes none of those historical records; their original evidence is retained in the private development record.
 
-## Published public release and CI
+## Earlier published public release and CI
 
-The sanitized release is published at [d781c1727d0e0707e3a88a522d27ef6ce36b006e](https://github.com/tafeemamair/campaigncrew-ai/commit/d781c1727d0e0707e3a88a522d27ef6ce36b006e). GitHub Actions run [#46716735427](https://github.com/tafeemamair/campaigncrew-ai/actions/runs/46716735427) passed the backend suite and frontend production build. No live provider credentials or production service keys were provided to CI. Docker runtime verification remains unperformed.
+The earlier consolidated sanitized release was published at [d781c1727d0e0707e3a88a522d27ef6ce36b006e](https://github.com/tafeemamair/campaigncrew-ai/commit/d781c1727d0e0707e3a88a522d27ef6ce36b006e). GitHub Actions run [#46716735427](https://github.com/tafeemamair/campaigncrew-ai/actions/runs/46716735427) passed the backend suite and frontend production build. No live provider credentials or production service keys were provided to CI. Docker runtime verification remains unperformed.
+
+## Final Phase 1G.6 publication
+
+The Phase 1G.6 sanitized AdaL reviewer release is published on public `main` at [`c545c89`](https://github.com/tafeemamair/campaigncrew-ai/commit/c545c891a8e3234cb67dea312420761e95a87069), as a fast-forward descendant of the accepted base `bd1fbc7eaa8e112c79e62f38d753063b4d89f803`. GitHub Actions run [#46876280850](https://github.com/tafeemamair/campaigncrew-ai/actions/runs/46876280850) passed its backend regression and frontend production-build jobs. The exact sanitized candidate also passed 130 local regression tests with zero skips, failures or errors and a production build. These checks do not establish AdaL application-level inference or a new hosted runtime test.
 
 ## Public fixture demonstration
 
@@ -40,4 +44,4 @@ The AdaL Quality Reviewer implementation and its regression tests are included i
 - Finch: CampaignCrew runtime integration unverified.
 - Agent37: CampaignCrew runtime integration unverified.
 
-The final Phase 1G.6 candidate passed 130 regression tests with zero skips, failures or errors and passed the frontend production build. This is local verification; it is not a new hosted runtime test.
+The final Phase 1G.6 candidate passed 130 regression tests with zero skips, failures or errors and passed the frontend production build. GitHub Actions run [#46876280850](https://github.com/tafeemamair/campaigncrew-ai/actions/runs/46876280850), associated with release commit [`c545c89`](https://github.com/tafeemamair/campaigncrew-ai/commit/c545c891a8e3234cb67dea312420761e95a87069), passed both backend regression and frontend build jobs. This is local/CI verification; it is not a new hosted runtime test.

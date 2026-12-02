@@ -6,6 +6,11 @@
     "branch": "main",
     "commit": "bd1fbc7eaa8e112c79e62f38d753063b4d89f803"
   },
+  "publication": {
+    "release_commit": "c545c891a8e3234cb67dea312420761e95a87069",
+    "parent_commit": "bd1fbc7eaa8e112c79e62f38d753063b4d89f803",
+    "main_fast_forward": true
+  },
   "scope": "Sanitized AdaL quality reviewer application release, applicable regression coverage and submission documentation.",
   "changed_files": [
     {
@@ -140,7 +145,14 @@
       "errors": 0
     },
     "frontend_production_build": "passed",
-    "github_actions": "pending post-publication inspection"
+    "github_actions": {
+      "result": "passed",
+      "run_id": 46876280850,
+      "url": "https://github.com/tafeemamair/campaigncrew-ai/actions/runs/46876280850",
+      "tested_commit": "c545c891a8e3234cb67dea312420761e95a87069",
+      "backend_regression_job": "success",
+      "frontend_build_job": "success"
+    }
   },
   "security_audit": {
     "credential_and_token_pattern_scan": "no credential-shaped values found",

@@ -37,12 +37,12 @@ See [`docs/setup.md`](docs/setup.md) for the isolated setup. Live generation rem
 
 ## Verification record
 
-The Phase 1G.6 sanitized candidate passed **130/130 regression tests** locally with zero skips, failures or errors, and the Next.js production build passed. The published earlier release was independently checked by GitHub Actions run [#46716735427](https://github.com/tafeemamair/campaigncrew-ai/actions/runs/46716735427), which ran 111 backend tests and passed the frontend production build. The Phase 1G.6 results do not establish AdaL application-level inference or a new hosted application test. Docker images and containers have not been built or run.
+The Phase 1G.6 sanitized candidate passed **130/130 regression tests** locally with zero skips, failures or errors, and the Next.js production build passed. GitHub Actions run [#46876280850](https://github.com/tafeemamair/campaigncrew-ai/actions/runs/46876280850) for release commit [`c545c89`](https://github.com/tafeemamair/campaigncrew-ai/commit/c545c891a8e3234cb67dea312420761e95a87069) passed both the backend regression and frontend production-build jobs. This does not establish AdaL application-level inference or a new hosted application test. Docker images and containers have not been built or run.
 
 The deployed fixture demo's observed browser session recorded five same-origin requests, including the fixture fetch, and no external API or sponsor request. See [`docs/submission/public-demo-network-check.md`](docs/submission/public-demo-network-check.md) for its scope.
 
 ## Release status
 
-This Phase 1G.6 sanitized source release is published on public `main` as a normal descendant of `bd1fbc7eaa8e112c79e62f38d753063b4d89f803`. The independent Cloudflare Pages site remains the static fixture demo; the authenticated application is not deployed there. Private development history, environment values, personal project and campaign identifiers, logs, database files, downloaded artifacts and generated dependencies are excluded. AdaL application-level reviewer execution, Finch runtime and Agent37 runtime remain unverified.
+This Phase 1G.6 sanitized source release is published on public `main` at [`c545c89`](https://github.com/tafeemamair/campaigncrew-ai/commit/c545c891a8e3234cb67dea312420761e95a87069), a normal descendant of `bd1fbc7eaa8e112c79e62f38d753063b4d89f803`. The independent Cloudflare Pages site remains the static fixture demo; the authenticated application is not deployed there. Private development history, environment values, personal project and campaign identifiers, logs, database files, downloaded artifacts and generated dependencies are excluded. AdaL application-level reviewer execution, Finch runtime and Agent37 runtime remain unverified.
 
 No `LICENSE` file is included. The owner must choose a license before describing the repository as open source.

@@ -8,6 +8,8 @@ The earlier public candidate ran 111 tests in `.venv-web`: **111 passed, 0 skipp
 
 The exact candidate based on public HEAD `bd1fbc7eaa8e112c79e62f38d753063b4d89f803` passed **130 tests, 0 skipped, 0 failed, 0 errors** in the isolated `.venv-web` environment. The Next.js production build also passed. These are local candidate checks; they do not establish a new hosted application test or AdaL reviewer inference. The candidate keeps AdaL review and live generation disabled by default and does not change any file in `public-demo/`.
 
+GitHub Actions run [#46876280850](https://github.com/tafeemamair/campaigncrew-ai/actions/runs/46876280850) for release commit [`c545c89`](https://github.com/tafeemamair/campaigncrew-ai/commit/c545c891a8e3234cb67dea312420761e95a87069) passed the backend regression and frontend production-build jobs.
+
 The earlier 14 skips came from an initial run using the global Python 3.14 interpreter, which did not have FastAPI, httpx, or Pillow installed. The test suite's optional-dependency guards skipped the following cases:
 
 | Test | Skip condition |
